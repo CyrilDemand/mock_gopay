@@ -37,6 +37,8 @@ import fr.mockgopay.mockapi.MockApiModels.PayerActionRequest;
 import fr.mockgopay.mockapi.MockApiModels.PaymentDetail;
 import fr.mockgopay.mockapi.MockApiModels.PaymentSummary;
 import fr.mockgopay.mockapi.MockApiModels.ResendRequest;
+import fr.mockgopay.mockapi.MockApiModels.ShopRequest;
+import fr.mockgopay.mockapi.MockApiModels.ShopView;
 import fr.mockgopay.repo.NotificationDeliveryRepository;
 import fr.mockgopay.repo.PaymentRepository;
 import fr.mockgopay.service.BaseUrlResolver;
@@ -48,6 +50,7 @@ import fr.mockgopay.service.MockSettings;
 import fr.mockgopay.service.PaymentMapper;
 import fr.mockgopay.service.PaymentService;
 import fr.mockgopay.service.SettingsService;
+import fr.mockgopay.service.ShopService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -67,10 +70,13 @@ public class MockControlController {
     private final PaymentMapper mapper;
     private final BaseUrlResolver baseUrl;
     private final MockQueries queries;
+    private final ShopService shopService;
 
     public MockControlController(PaymentService service, PaymentRepository payments, NotificationDeliveryRepository deliveries,
             fr.mockgopay.service.NotificationService notifications, SettingsService settings, FaultService faults,
-            TokenService tokens, EchoStore echo, PaymentMapper mapper, BaseUrlResolver baseUrl, MockQueries queries) {
+            TokenService tokens, EchoStore echo, PaymentMapper mapper, BaseUrlResolver baseUrl, MockQueries queries,
+            ShopService shopService) {
+        this.shopService = shopService;
         this.service = service;
         this.payments = payments;
         this.deliveries = deliveries;
@@ -92,11 +98,12 @@ public class MockControlController {
     public List<PaymentSummary> list(@RequestParam(required = false) PaymentState state,
             @RequestParam(name = "q", required = false) String q,
             @RequestParam(name = "order_number", required = false) String orderNumber,
+            @RequestParam(required = false) Long goid,
             @RequestParam(defaultValue = "100") int limit) {
         Set<String> duplicates = new HashSet<>(payments.findDuplicatedOrderNumbers());
         List<Payment> found = orderNumber != null
                 ? payments.findByOrderNumberOrderByCreatedAtAsc(orderNumber)
-                : payments.search(state, q == null || q.isBlank() ? null : q.trim(), PageRequest.of(0, Math.max(1, Math.min(limit, 1000))));
+                : payments.search(state, goid, q == null || q.isBlank() ? null : q.trim(), PageRequest.of(0, Math.max(1, Math.min(limit, 1000))));
         return found.stream().map(p -> PaymentSummary.of(p, duplicates.contains(p.getOrderNumber()))).toList();
     }
 
@@ -256,6 +263,38 @@ public class MockControlController {
         service.deleteAll();
         echo.clear();
         return new Message("Données effacées");
+    }
+
+    // ------------------------------------------------------------------ boutiques
+
+    @Tag(name = "6. Pilotage : boutiques")
+    @GetMapping("/shops")
+    @Operation(summary = "Lister les boutiques", description = "Chaque boutique a un GoID et les identifiants (client_id / client_secret) "
+            + "qui permettent d'obtenir un jeton pour ce GoID.")
+    public List<ShopView> shops() {
+        return shopService.list().stream().map(ShopView::of).toList();
+    }
+
+    @Tag(name = "6. Pilotage : boutiques")
+    @PutMapping(path = "/shops/{goid}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @Operation(summary = "Créer ou modifier une boutique", description = "Prise en compte immédiatement, sans redémarrage. "
+            + "Les jetons déjà émis pour ce client_id accèdent aussitôt au nouveau GoID.")
+    public ShopView putShop(@PathVariable long goid, @RequestBody ShopRequest body) {
+        return ShopView.of(shopService.save(new ShopService.ShopInput(goid, body.name(), body.clientId(), body.clientSecret())).shop());
+    }
+
+    @Tag(name = "6. Pilotage : boutiques")
+    @DeleteMapping("/shops/{goid}")
+    @Operation(summary = "Supprimer une boutique", description = "Ses paiements sont conservés, mais plus aucun client ne peut y accéder par l'API GoPay.")
+    public Message deleteShop(@PathVariable long goid) {
+        return new Message("Boutique « " + shopService.delete(goid).getName() + " » supprimée");
+    }
+
+    @Tag(name = "6. Pilotage : boutiques")
+    @PostMapping("/shops/reset")
+    @Operation(summary = "Revenir aux boutiques de la configuration", description = "Supprime toutes les boutiques puis recrée celles de mock.shops.")
+    public List<ShopView> resetShops() {
+        return shopService.resetToConfiguration().stream().map(ShopView::of).toList();
     }
 
     static Comparator<Payment> byDate() {

@@ -14,3 +14,18 @@ mock:
     delay: 1s
     connect-timeout: 1s
     read-timeout: 2s
+  shops:
+    - name: "Boutique principale"
+      goid: 8123456789
+      client-id: "1234567890"
+      client-secret: "mock-secret"
+    - name: "Boutique B"
+      goid: 8222222222
+      client-id: "2222222222"
+      client-secret: "secret-b"
+  auth:
+    # ancienne syntaxe (un client et ses GoID) : toujours acceptée
+    clients:
+      - client-id: "3333333333"
+        client-secret: "secret-c"
+        goids: [8333333333]

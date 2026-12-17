@@ -56,14 +56,22 @@ mock:
   # URL publique du mock, utilisée pour construire gw_url.
   # Vide = déduite de la requête (http://localhost:8089 si l'app marchande appelle localhost).
   public-base-url: ""
+  # Boutiques GoPay : un GoID et les identifiants API qui y donnent accès.
+  # Créées au démarrage si leur GoID n'existe pas encore, puis modifiables à chaud (page Boutiques, /mock/api/shops).
+  # Plusieurs boutiques peuvent partager le même client-id (un compte qui gère plusieurs boutiques).
+  shops:
+    - name: "Boutique principale"
+      goid: 8123456789
+      client-id: "1234567890"
+      client-secret: "mock-secret"
+#    - name: "Boutique B"
+#      goid: 8222222222
+#      client-id: "2222222222"
+#      client-secret: "secret-b"
   auth:
-    # true : seuls les clients ci-dessous sont acceptés. false : n'importe quel client_id/secret.
+    # true : seuls les identifiants des boutiques sont acceptés. false : n'importe quel client_id/secret, tous GoID.
     strict: true
     token-ttl: 30m
-    clients:
-      - client-id: "1234567890"
-        client-secret: "mock-secret"
-        goids: [8123456789]
   payment:
     # MANUAL | AUTO_PAID | AUTO_DECLINED | AUTO_CANCELED | AUTO_TIMEOUTED | AUTO_BANK_TRANSFER | AUTO_PAID_AFTER_TIMEOUT
     default-scenario: MANUAL

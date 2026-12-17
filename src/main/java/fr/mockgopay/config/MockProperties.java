@@ -16,12 +16,16 @@ public class MockProperties {
     /** URL publique du mock utilisée pour construire gw_url. Vide = déduite de la requête entrante. */
     private String publicBaseUrl = "";
 
+    /** Boutiques (GoID) et leurs identifiants API. Créées au démarrage si leur GoID n'existe pas encore. */
+    private List<Shop> shops = new ArrayList<>(List.of(new Shop()));
     private Auth auth = new Auth();
     private Payment payment = new Payment();
     private Notifications notifications = new Notifications();
 
     public String getPublicBaseUrl() { return publicBaseUrl; }
     public void setPublicBaseUrl(String publicBaseUrl) { this.publicBaseUrl = publicBaseUrl; }
+    public List<Shop> getShops() { return shops; }
+    public void setShops(List<Shop> shops) { this.shops = shops; }
     public Auth getAuth() { return auth; }
     public void setAuth(Auth auth) { this.auth = auth; }
     public Payment getPayment() { return payment; }
@@ -34,7 +38,8 @@ public class MockProperties {
         private boolean strict = true;
         /** Durée de vie des jetons OAuth2 (GoPay : 30 minutes). */
         private Duration tokenTtl = Duration.ofMinutes(30);
-        private List<Client> clients = new ArrayList<>(List.of(new Client()));
+        /** Ancienne syntaxe (un client et ses GoID), toujours acceptée : préférer {@code mock.shops}. */
+        private List<Client> clients = new ArrayList<>();
 
         public boolean isStrict() { return strict; }
         public void setStrict(boolean strict) { this.strict = strict; }
@@ -44,11 +49,27 @@ public class MockProperties {
         public void setClients(List<Client> clients) { this.clients = clients; }
     }
 
-    public static class Client {
+    public static class Shop {
+        private String name = "Boutique principale";
+        private Long goid = 8123456789L;
         private String clientId = "1234567890";
         private String clientSecret = "mock-secret";
+
+        public String getName() { return name; }
+        public void setName(String name) { this.name = name; }
+        public Long getGoid() { return goid; }
+        public void setGoid(Long goid) { this.goid = goid; }
+        public String getClientId() { return clientId; }
+        public void setClientId(String clientId) { this.clientId = clientId; }
+        public String getClientSecret() { return clientSecret; }
+        public void setClientSecret(String clientSecret) { this.clientSecret = clientSecret; }
+    }
+
+    public static class Client {
+        private String clientId;
+        private String clientSecret;
         /** GoID (identifiants de boutique) autorisés pour ce client. */
-        private List<Long> goids = new ArrayList<>(List.of(8123456789L));
+        private List<Long> goids = new ArrayList<>();
 
         public String getClientId() { return clientId; }
         public void setClientId(String clientId) { this.clientId = clientId; }

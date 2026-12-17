@@ -25,6 +25,7 @@
         <div th:replace="~{fragments/layout :: flash}"></div>
 
         <div class="fr-p-4w mg-box fr-mb-4w">
+            <p class="fr-text--lg fr-text--bold fr-mb-1w" th:text="${@shopService.label(p.goid)}">Boutique</p>
             <p class="fr-text--sm fr-mb-1w">Commande <strong th:text="${p.orderNumber}">cmd</strong>
                 <span th:if="${p.orderDescription}" th:text="' — ' + ${p.orderDescription}"></span></p>
             <p class="mg-amount" th:text="${@fmt.money(p.amount, p.currency)}">19,90 EUR</p>
@@ -77,7 +78,7 @@
                     </div>
                     <div class="fr-col-6 fr-col-md-3">
                         <div class="fr-input-group">
-                            <label class="fr-label" for="cvv">CVV</label>
+                            <label class="fr-label" for="cvv">CVV <span class="fr-hint-text">3 chiffres</span></label>
                             <input class="fr-input" id="cvv" name="cvv" value="123" autocomplete="off" inputmode="numeric">
                         </div>
                     </div>

@@ -21,6 +21,8 @@ privé). Il remplace la passerelle GoPay en développement et en recette, et **e
   code.
 - **Injection de pannes** par opération : erreur avant ou après exécution, latence, nombre d'appels concernés.
 - **Détection des doublons** : `order_number` réutilisés, remboursements rejoués.
+- **Plusieurs boutiques** : chaque GoID a ses identifiants API, gérés à chaud dans la page Boutiques ; une boutique
+  ne voit pas les paiements des autres.
 - **API de pilotage** (`/mock/api`) pour les tests automatisés.
 - **Swagger UI** et **documentation** intégrées.
 
@@ -38,6 +40,9 @@ http://localhost:8089/docs.
 | URL de base GoPay | `http://localhost:8089/api` |
 | ClientID / ClientSecret | `1234567890` / `mock-secret` |
 | GoID | `8123456789` |
+
+Plusieurs boutiques (GoID + identifiants) se déclarent dans `mock.shops` ou se gèrent à chaud dans la page
+**Boutiques** : voir [Démarrage](src/main/resources/docs/01-demarrage.md#plusieurs-boutiques).
 
 ## Documentation
 

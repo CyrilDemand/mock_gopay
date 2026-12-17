@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
-import java.util.List;
+import java.util.Set;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
@@ -17,6 +17,7 @@ import fr.mockgopay.api.GopayApiException;
 import fr.mockgopay.api.GopayErrorCode;
 import fr.mockgopay.config.MockProperties;
 import fr.mockgopay.service.SettingsService;
+import fr.mockgopay.service.ShopService;
 
 /** Émission et vérification des jetons OAuth2 (client_credentials), stockés en mémoire. */
 @Service
@@ -26,11 +27,13 @@ public class TokenService {
 
     private final MockProperties properties;
     private final SettingsService settings;
+    private final ShopService shops;
     private final Map<String, AuthContext> tokens = new ConcurrentHashMap<>();
 
-    public TokenService(MockProperties properties, SettingsService settings) {
+    public TokenService(MockProperties properties, SettingsService settings, ShopService shops) {
         this.properties = properties;
         this.settings = settings;
+        this.shops = shops;
     }
 
     public record IssuedToken(String token, AuthContext context) {
@@ -51,16 +54,13 @@ public class TokenService {
         if (!AuthContext.SCOPE_CREATE.equals(scope) && !AuthContext.SCOPE_ALL.equals(scope)) {
             throw GopayApiException.validation(GopayErrorCode.WRONG_FORMAT, "scope", "scope inconnu : " + scope);
         }
-        List<Long> goids;
+        Set<Long> goids = null;
         if (Boolean.TRUE.equals(settings.get().getStrictAuth())) {
-            MockProperties.Client client = properties.getAuth().getClients().stream()
-                    .filter(c -> c.getClientId().equals(credentials[0]) && c.getClientSecret().equals(credentials[1]))
-                    .findFirst()
-                    .orElseThrow(() -> GopayApiException.unauthorized(GopayErrorCode.WRONG_CREDENTIALS,
-                            "ClientID ou ClientSecret incorrect"));
-            goids = List.copyOf(client.getGoids());
-        } else {
-            goids = List.of();
+            goids = shops.goidsFor(credentials[0], credentials[1]);
+            if (goids.isEmpty()) {
+                throw GopayApiException.unauthorized(GopayErrorCode.WRONG_CREDENTIALS,
+                        "ClientID ou ClientSecret incorrect (voir la page Boutiques du mock)");
+            }
         }
         byte[] bytes = new byte[32];
         RANDOM.nextBytes(bytes);
@@ -92,7 +92,8 @@ public class TokenService {
             throw GopayApiException.unauthorized(GopayErrorCode.UNAUTHORIZED_ACCESS,
                     "Le scope payment-create ne permet que la création de paiement : utilisez payment-all");
         }
-        return ctx;
+        // Les boutiques se modifient à chaud : un jeton déjà émis suit les GoID actuels de son client_id.
+        return ctx.restricted() ? ctx.withGoids(shops.goidsFor(ctx.clientId())) : ctx;
     }
 
     public int activeTokens() {

@@ -64,7 +64,9 @@
                         <tr><th scope="row">Remboursé</th><td th:text="${@fmt.money(p.refundedAmount, p.currency)} + ' — reste ' + ${@fmt.money(p.remainingRefundable, p.currency)}"></td></tr>
                         <tr><th scope="row">Moyen de paiement</th><td th:text="${@fmt.instrument(p.paymentInstrument)} + (${p.cardNumber} ? ' — ' + ${p.cardBrand} + ' ' + ${p.cardNumber} : '')"></td></tr>
                         <tr><th scope="row">Payeur</th><td th:text="(${p.contactFullName} ?: '—') + (${p.contactEmail} ? ' <' + ${p.contactEmail} + '>' : '')"></td></tr>
-                        <tr><th scope="row">GoID / client</th><td th:text="${p.goid} + ' / ' + ${p.clientId}"></td></tr>
+                        <tr><th scope="row">Boutique</th><td>
+                            <a class="fr-link" th:href="@{/admin/payments(goid=${p.goid})}" th:text="${@shopService.label(p.goid)}">boutique</a>
+                            <span class="fr-hint-text" th:text="'GoID ' + ${p.goid} + ' · client ' + ${p.clientId}"></span></td></tr>
                         <tr><th scope="row">Scénario</th><td th:text="${p.scenario.label} + ' (' + ${p.scenario} + ')'"></td></tr>
                         <tr><th scope="row">Notifications</th><td th:text="${p.notificationMode.label} + ' (' + ${p.notificationMode} + ')'"></td></tr>
                         <tr><th scope="row">Créé / modifié</th><td th:text="${@fmt.dateTime(p.createdAt)} + ' / ' + ${@fmt.dateTime(p.updatedAt)}"></td></tr>

@@ -33,6 +33,7 @@ import fr.mockgopay.service.MockQueries;
 import fr.mockgopay.service.NotificationService;
 import fr.mockgopay.service.PaymentMapper;
 import fr.mockgopay.service.PaymentService;
+import fr.mockgopay.service.ShopService;
 
 @Controller
 @RequestMapping("/admin/payments")
@@ -46,9 +47,12 @@ public class AdminPaymentController {
     private final MockQueries queries;
     private final PaymentMapper mapper;
     private final BaseUrlResolver baseUrl;
+    private final ShopService shops;
 
     public AdminPaymentController(PaymentRepository payments, PaymentEventRepository events, NotificationDeliveryRepository deliveries,
-            PaymentService service, NotificationService notifications, MockQueries queries, PaymentMapper mapper, BaseUrlResolver baseUrl) {
+            PaymentService service, NotificationService notifications, MockQueries queries, PaymentMapper mapper, BaseUrlResolver baseUrl,
+            ShopService shops) {
+        this.shops = shops;
         this.payments = payments;
         this.events = events;
         this.deliveries = deliveries;
@@ -61,10 +65,10 @@ public class AdminPaymentController {
 
     @GetMapping
     public String list(@RequestParam(required = false) PaymentState state, @RequestParam(required = false) String q,
-            @RequestParam(defaultValue = "false") boolean duplicates, Model model) {
+            @RequestParam(required = false) Long goid, @RequestParam(defaultValue = "false") boolean duplicates, Model model) {
         List<String> dupOrders = payments.findDuplicatedOrderNumbers();
         Set<String> dupSet = new HashSet<>(dupOrders);
-        List<Payment> list = payments.search(state, q == null || q.isBlank() ? null : q.trim(), PageRequest.of(0, 300));
+        List<Payment> list = payments.search(state, goid, q == null || q.isBlank() ? null : q.trim(), PageRequest.of(0, 300));
         if (duplicates) {
             list = list.stream().filter(p -> dupSet.contains(p.getOrderNumber())).toList();
         }
@@ -74,6 +78,8 @@ public class AdminPaymentController {
         model.addAttribute("state", state);
         model.addAttribute("q", q);
         model.addAttribute("duplicates", duplicates);
+        model.addAttribute("goid", goid);
+        model.addAttribute("shops", shops.list());
         return "admin/payments";
     }
 

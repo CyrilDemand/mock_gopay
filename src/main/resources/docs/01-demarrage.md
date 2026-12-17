@@ -31,8 +31,46 @@ mvn package && java -jar target/mock-gopay-1.0.0-SNAPSHOT.jar
 | ClientSecret | `mock-secret` |
 | GoID | `8123456789` |
 
-Ils se changent dans `application.yml` (section `mock.auth.clients`, plusieurs clients possibles).
-Avec `mock.auth.strict: false`, n'importe quel couple ClientID / ClientSecret est accepté.
+Avec `mock.auth.strict: false`, n'importe quel couple ClientID / ClientSecret est accepté, pour tous les GoID.
+
+## Plusieurs boutiques
+
+Comme chez GoPay, chaque boutique a son **GoID** et ses identifiants API. Un jeton ne donne accès qu'aux GoID de son
+`client_id` : créer un paiement sur un autre GoID, ou lire / rembourser le paiement d'une autre boutique, renvoie une
+**403**.
+
+Les boutiques se gèrent de trois façons :
+
+- **page Boutiques** de l'interface (`/admin/shops`) : ajout, modification, suppression, à chaud ;
+- **API de pilotage** : `GET /mock/api/shops`, `PUT /mock/api/shops/{goid}`, `DELETE /mock/api/shops/{goid}`,
+  `POST /mock/api/shops/reset` (retour à la configuration) ;
+- **`application.yml`** : les boutiques de `mock.shops` sont créées au démarrage si leur GoID n'existe pas encore.
+
+```yaml
+mock:
+  shops:
+    - name: "Boutique principale"
+      goid: 8123456789
+      client-id: "1234567890"
+      client-secret: "mock-secret"
+    - name: "Boutique B"            # un compte par boutique
+      goid: 8222222222
+      client-id: "2222222222"
+      client-secret: "secret-b"
+    - name: "Boutique B (export)"   # même client-id : un compte qui gère deux boutiques
+      goid: 8333333333
+      client-id: "2222222222"
+      client-secret: "secret-b"
+```
+
+Bon à savoir :
+
+- un `client_id` n'a qu'un secret : en modifier un l'applique à toutes les boutiques de ce `client_id` ;
+- les jetons déjà émis suivent les changements (boutique ajoutée : accessible tout de suite ; supprimée : 403) ;
+- supprimer une boutique conserve ses paiements, visibles dans l'interface (filtre « Boutique ») ;
+- l'ancienne syntaxe `mock.auth.clients` (`client-id`, `client-secret`, `goids`) est toujours lue ;
+- reprendre les GoID et ClientID de votre sandbox GoPay évite de changer autre chose que l'URL de base
+  (mettez un faux secret, pas le vrai).
 
 ## Configurer l'application marchande
 

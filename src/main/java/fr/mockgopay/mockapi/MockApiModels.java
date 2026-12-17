@@ -28,6 +28,7 @@ public final class MockApiModels {
             Long id,
             @JsonProperty("parent_id") Long parentId,
             @JsonProperty("order_number") String orderNumber,
+            Long goid,
             PaymentState state,
             @JsonProperty("sub_state") String subState,
             Long amount,
@@ -40,10 +41,31 @@ public final class MockApiModels {
             @Schema(description = "true si d'autres paiements partagent cet order_number") @JsonProperty("duplicate_order_number") boolean duplicateOrderNumber) {
 
         public static PaymentSummary of(Payment p, boolean duplicate) {
-            return new PaymentSummary(p.getId(), p.getParentId(), p.getOrderNumber(), p.getState(), p.getSubState(),
+            return new PaymentSummary(p.getId(), p.getParentId(), p.getOrderNumber(), p.getGoid(), p.getState(), p.getSubState(),
                     p.getAmount(), p.getRefundedAmount(), p.getCurrency(), p.getScenario(), p.getNotificationMode(),
                     p.getCreatedAt(), p.getUpdatedAt(), duplicate);
         }
+    }
+
+    @Schema(description = "Boutique GoPay : un GoID et les identifiants API qui y donnent accès")
+    public record ShopView(
+            @Schema(example = "8123456789") Long goid,
+            @Schema(example = "Boutique principale") String name,
+            @Schema(example = "1234567890") @JsonProperty("client_id") String clientId,
+            @Schema(example = "mock-secret") @JsonProperty("client_secret") String clientSecret,
+            @JsonProperty("created_at") Instant createdAt) {
+
+        public static ShopView of(fr.mockgopay.domain.Shop s) {
+            return new ShopView(s.getGoid(), s.getName(), s.getClientId(), s.getClientSecret(), s.getCreatedAt());
+        }
+    }
+
+    @Schema(description = "Création ou modification d'une boutique. Un client_id n'a qu'un secret : "
+            + "le secret donné est appliqué à toutes les boutiques de ce client_id.")
+    public record ShopRequest(
+            @Schema(example = "Boutique B", requiredMode = Schema.RequiredMode.REQUIRED) String name,
+            @Schema(example = "2222222222", requiredMode = Schema.RequiredMode.REQUIRED) @JsonProperty("client_id") String clientId,
+            @Schema(example = "secret-b", requiredMode = Schema.RequiredMode.REQUIRED) @JsonProperty("client_secret") String clientSecret) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)

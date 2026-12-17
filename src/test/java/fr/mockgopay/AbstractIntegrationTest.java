@@ -54,6 +54,7 @@ public abstract class AbstractIntegrationTest {
         delete("/mock/api/faults");
         post("/mock/api/settings/reset", null);
         delete("/mock/api/echo");
+        post("/mock/api/shops/reset", null);
     }
 
     protected String base() {

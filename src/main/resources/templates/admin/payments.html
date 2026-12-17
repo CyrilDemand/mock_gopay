@@ -10,18 +10,28 @@
 
     <form method="get" th:action="@{/admin/payments}" class="fr-mb-4w">
         <div class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom">
-            <div class="fr-col-12 fr-col-md-5">
+            <div class="fr-col-12 fr-col-md-3">
                 <div class="fr-input-group">
                     <label class="fr-label" for="q">Recherche <span class="fr-hint-text">Id, order_number ou description</span></label>
                     <input class="fr-input" type="search" id="q" name="q" th:value="${q}">
                 </div>
             </div>
-            <div class="fr-col-12 fr-col-md-3">
+            <div class="fr-col-12 fr-col-md-2">
                 <div class="fr-select-group">
                     <label class="fr-label" for="state">État</label>
                     <select class="fr-select" id="state" name="state">
                         <option value="">Tous</option>
                         <option th:each="s : ${states}" th:value="${s}" th:text="${s.label}" th:selected="${s == state}">s</option>
+                    </select>
+                </div>
+            </div>
+            <div class="fr-col-12 fr-col-md-3">
+                <div class="fr-select-group">
+                    <label class="fr-label" for="goid">Boutique</label>
+                    <select class="fr-select" id="goid" name="goid">
+                        <option value="">Toutes</option>
+                        <option th:each="s : ${shops}" th:value="${s.goid}" th:text="${s.name} + ' (' + ${s.goid} + ')'"
+                                th:selected="${s.goid == goid}">shop</option>
                     </select>
                 </div>
             </div>
@@ -43,18 +53,22 @@
                 <caption th:text="${payments.size()} + ' paiement(s)'">Paiements</caption>
                 <thead>
                 <tr>
-                    <th scope="col">Id</th><th scope="col">Créé le</th><th scope="col">order_number</th><th scope="col">Montant</th>
+                    <th scope="col">Id</th><th scope="col">Créé le</th><th scope="col">Boutique</th><th scope="col">order_number</th><th scope="col">Montant</th>
                     <th scope="col">État</th><th scope="col">Scénario</th><th scope="col">Notifications</th>
                 </tr>
                 </thead>
                 <tbody>
-                <tr th:if="${payments.isEmpty()}"><td colspan="7">Aucun paiement.</td></tr>
+                <tr th:if="${payments.isEmpty()}"><td colspan="8">Aucun paiement.</td></tr>
                 <tr th:each="p : ${payments}">
                     <td class="mg-nowrap">
                         <a class="fr-link mg-mono" th:href="@{/admin/payments/{id}(id=${p.id})}" th:text="${p.id}">id</a>
                         <p th:if="${p.parentId}" class="fr-badge fr-badge--sm fr-badge--no-icon">Récurrent</p>
                     </td>
                     <td class="mg-nowrap fr-text--sm" th:text="${@fmt.dateTime(p.createdAt)}">date</td>
+                    <td class="fr-text--sm">
+                        <a class="fr-link fr-text--sm" th:href="@{/admin/payments(goid=${p.goid})}" th:text="${@shopService.label(p.goid)}"
+                           th:title="'GoID ' + ${p.goid}">boutique</a>
+                    </td>
                     <td>
                         <span th:text="${p.orderNumber}">cmd</span>
                         <p th:if="${duplicateOrders.contains(p.orderNumber)}" class="fr-badge fr-badge--sm fr-badge--warning">Doublon</p>

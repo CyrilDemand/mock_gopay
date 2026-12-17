@@ -27,19 +27,20 @@ import fr.mockgopay.api.dto.GopayModels.Recurrence;
 import fr.mockgopay.api.dto.GopayModels.Target;
 import fr.mockgopay.auth.AuthContext;
 import fr.mockgopay.auth.TokenService;
-import fr.mockgopay.config.MockProperties;
 import fr.mockgopay.domain.DeliveryStatus;
 import fr.mockgopay.domain.EventSource;
 import fr.mockgopay.domain.NotificationMode;
 import fr.mockgopay.domain.Payment;
 import fr.mockgopay.domain.PaymentState;
 import fr.mockgopay.domain.Scenario;
+import fr.mockgopay.domain.Shop;
 import fr.mockgopay.repo.NotificationDeliveryRepository;
 import fr.mockgopay.repo.PaymentRepository;
 import fr.mockgopay.repo.RefundRepository;
 import fr.mockgopay.service.BaseUrlResolver;
 import fr.mockgopay.service.PaymentService;
 import fr.mockgopay.service.SettingsService;
+import fr.mockgopay.service.ShopService;
 
 @Controller
 public class DashboardController {
@@ -51,10 +52,10 @@ public class DashboardController {
     private final SettingsService settings;
     private final TokenService tokens;
     private final BaseUrlResolver baseUrl;
-    private final MockProperties properties;
+    private final ShopService shops;
 
     public DashboardController(PaymentRepository payments, NotificationDeliveryRepository deliveries, RefundRepository refunds,
-            PaymentService service, SettingsService settings, TokenService tokens, BaseUrlResolver baseUrl, MockProperties properties) {
+            PaymentService service, SettingsService settings, TokenService tokens, BaseUrlResolver baseUrl, ShopService shops) {
         this.payments = payments;
         this.deliveries = deliveries;
         this.refunds = refunds;
@@ -62,7 +63,7 @@ public class DashboardController {
         this.settings = settings;
         this.tokens = tokens;
         this.baseUrl = baseUrl;
-        this.properties = properties;
+        this.shops = shops;
     }
 
     @GetMapping("/")
@@ -80,12 +81,12 @@ public class DashboardController {
         model.addAttribute("retrying", deliveries.countByStatus(DeliveryStatus.RETRYING) + deliveries.countByStatus(DeliveryStatus.PENDING));
         model.addAttribute("abandoned", deliveries.countByStatus(DeliveryStatus.ABANDONED));
         model.addAttribute("skipped", deliveries.countByStatus(DeliveryStatus.SKIPPED));
-        model.addAttribute("recentPayments", payments.search(null, null, PageRequest.of(0, 8)));
+        model.addAttribute("recentPayments", payments.search(null, null, null, PageRequest.of(0, 8)));
         model.addAttribute("recentDeliveries", deliveries.search(null, null, PageRequest.of(0, 8)));
         model.addAttribute("settings", settings.get());
         model.addAttribute("activeTokens", tokens.activeTokens());
         model.addAttribute("baseUrl", baseUrl.baseUrl());
-        model.addAttribute("client", properties.getAuth().getClients().isEmpty() ? null : properties.getAuth().getClients().getFirst());
+        model.addAttribute("shops", shops.list());
         model.addAttribute("scenarios", Scenario.values());
         model.addAttribute("notificationModes", NotificationMode.values());
         model.addAttribute("defaultOrderNumber", "CMD-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")));
@@ -97,7 +98,8 @@ public class DashboardController {
     public String quickPayment(@RequestParam String amount, @RequestParam String currency, @RequestParam String orderNumber,
             @RequestParam(required = false) String description, @RequestParam Scenario scenario,
             @RequestParam NotificationMode notificationMode, @RequestParam(required = false) String notificationUrl,
-            @RequestParam(required = false) String returnUrl, @RequestParam(defaultValue = "false") boolean preauthorization,
+            @RequestParam(required = false) String returnUrl, @RequestParam(required = false) Long goid,
+            @RequestParam(defaultValue = "false") boolean preauthorization,
             @RequestParam(defaultValue = "false") boolean recurrence, @RequestParam(defaultValue = "false") boolean openGateway,
             RedirectAttributes ra) {
         long cents;
@@ -111,8 +113,14 @@ public class DashboardController {
         List<AdditionalParam> params = new ArrayList<>();
         params.add(new AdditionalParam("mock_scenario", scenario.name()));
         params.add(new AdditionalParam("mock_notification", notificationMode.name()));
-        Long goid = properties.getAuth().getClients().isEmpty() ? 8123456789L
-                : properties.getAuth().getClients().getFirst().getGoids().getFirst();
+        if (goid == null) {
+            List<Shop> all = shops.list();
+            if (all.isEmpty()) {
+                ra.addFlashAttribute("flashError", "Aucune boutique : créez-en une dans la page Boutiques.");
+                return "redirect:/admin/shops";
+            }
+            goid = all.get(0).getGoid();
+        }
         CreatePaymentRequest req = new CreatePaymentRequest(
                 new Payer(List.of("PAYMENT_CARD", "BANK_ACCOUNT", "GPAY", "APPLE_PAY"), "PAYMENT_CARD", null, null,
                         new Contact("Marianne", "Dupont", "marianne.dupont@example.org", "+33100000000", "Paris",

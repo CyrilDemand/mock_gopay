@@ -29,11 +29,12 @@
                 <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
                     <table>
                         <caption>Derniers paiements</caption>
-                        <thead><tr><th scope="col">Id</th><th scope="col">Commande</th><th scope="col">Montant</th><th scope="col">État</th></tr></thead>
+                        <thead><tr><th scope="col">Id</th><th scope="col">Boutique</th><th scope="col">Commande</th><th scope="col">Montant</th><th scope="col">État</th></tr></thead>
                         <tbody>
-                        <tr th:if="${recentPayments.isEmpty()}"><td colspan="4">Aucun paiement pour l'instant.</td></tr>
+                        <tr th:if="${recentPayments.isEmpty()}"><td colspan="5">Aucun paiement pour l'instant.</td></tr>
                         <tr th:each="p : ${recentPayments}">
                             <td><a class="fr-link fr-text--sm mg-mono" th:href="@{/admin/payments/{id}(id=${p.id})}" th:text="${p.id}">id</a></td>
+                            <td class="fr-text--sm" th:text="${@shopService.label(p.goid)}">boutique</td>
                             <td class="fr-text--sm" th:text="${p.orderNumber}">cmd</td>
                             <td class="mg-nowrap fr-text--sm" th:text="${@fmt.money(p.amount, p.currency)}">0</td>
                             <td><p th:replace="~{fragments/layout :: state(${p.state})}"></p></td>
@@ -82,6 +83,12 @@
                             </select>
                         </div>
                     </div>
+                </div>
+                <div class="fr-select-group fr-mt-3w">
+                    <label class="fr-label" for="goid">Boutique (GoID)</label>
+                    <select class="fr-select" id="goid" name="goid">
+                        <option th:each="s : ${shops}" th:value="${s.goid}" th:text="${s.name} + ' — ' + ${s.goid}">shop</option>
+                    </select>
                 </div>
                 <div class="fr-input-group">
                     <label class="fr-label" for="orderNumber">Numéro de commande (order_number)
@@ -141,13 +148,17 @@
                 <h3 class="fr-callout__title fr-h6">Connexion de votre application</h3>
                 <ul class="fr-callout__text fr-text--sm">
                     <li>URL de base : <code th:text="${baseUrl} + '/api'">/api</code></li>
-                    <li th:if="${client}">client_id : <code th:text="${client.clientId}">id</code> — secret : <code th:text="${client.clientSecret}">secret</code></li>
-                    <li th:if="${client}">GoID : <code th:text="${client.goids}">goid</code></li>
+                    <li th:if="${shops.isEmpty()}">Aucune boutique : ajoutez-en une dans la page Boutiques.</li>
+                    <li th:each="s : ${shops}"><strong th:text="${s.name}">Boutique</strong> — GoID <code th:text="${s.goid}">goid</code>,
+                        client_id <code th:text="${s.clientId}">id</code>, secret <code th:text="${s.clientSecret}">secret</code></li>
                     <li>Jetons actifs : <span th:text="${activeTokens}">0</span></li>
                     <li>Scénario par défaut : <code th:text="${settings.defaultScenario}">MANUAL</code></li>
                     <li th:if="${!#strings.isEmpty(settings.forcedNotificationUrl)}">URL de notification forcée : <code th:text="${settings.forcedNotificationUrl}">url</code></li>
                 </ul>
-                <a class="fr-btn fr-btn--secondary fr-btn--sm" th:href="@{/docs/integration-spring-boot}">Guide d'intégration Spring Boot</a>
+                <ul class="fr-btns-group fr-btns-group--sm fr-btns-group--inline-sm">
+                    <li><a class="fr-btn fr-btn--secondary fr-btn--sm" th:href="@{/admin/shops}">Gérer les boutiques</a></li>
+                    <li><a class="fr-btn fr-btn--secondary fr-btn--sm" th:href="@{/docs/integration-spring-boot}">Guide d'intégration Spring Boot</a></li>
+                </ul>
             </div>
         </div>
     </div>
