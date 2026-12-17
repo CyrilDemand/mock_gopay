@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:mockgopay-test;DB_CLOSE_DELAY=-1
+logging:
+  level:
+    fr.mockgopay: WARN
+mock:
+  payment:
+    auto-delay: 300ms
+    async-refund-delay: 300ms
+  notifications:
+    retry-delays: 1s
+    max-attempts: 3
+    delay: 1s
+    connect-timeout: 1s
+    read-timeout: 2s

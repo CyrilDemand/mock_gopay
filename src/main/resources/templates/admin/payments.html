@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Paiements')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: header('payments')}"></header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>Paiements</h1>
+
+    <form method="get" th:action="@{/admin/payments}" class="fr-mb-4w">
+        <div class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom">
+            <div class="fr-col-12 fr-col-md-5">
+                <div class="fr-input-group">
+                    <label class="fr-label" for="q">Recherche <span class="fr-hint-text">Id, order_number ou description</span></label>
+                    <input class="fr-input" type="search" id="q" name="q" th:value="${q}">
+                </div>
+            </div>
+            <div class="fr-col-12 fr-col-md-3">
+                <div class="fr-select-group">
+                    <label class="fr-label" for="state">État</label>
+                    <select class="fr-select" id="state" name="state">
+                        <option value="">Tous</option>
+                        <option th:each="s : ${states}" th:value="${s}" th:text="${s.label}" th:selected="${s == state}">s</option>
+                    </select>
+                </div>
+            </div>
+            <div class="fr-col-12 fr-col-md-2">
+                <div class="fr-checkbox-group fr-checkbox-group--sm fr-mb-3v">
+                    <input type="checkbox" id="duplicates" name="duplicates" value="true" th:checked="${duplicates}">
+                    <label class="fr-label" for="duplicates">Doublons seulement</label>
+                </div>
+            </div>
+            <div class="fr-col-12 fr-col-md-2">
+                <button class="fr-btn fr-btn--icon-left fr-icon-search-line fr-mb-3v" type="submit">Filtrer</button>
+            </div>
+        </div>
+    </form>
+
+    <div class="fr-table fr-table--sm">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption th:text="${payments.size()} + ' paiement(s)'">Paiements</caption>
+                <thead>
+                <tr>
+                    <th scope="col">Id</th><th scope="col">Créé le</th><th scope="col">order_number</th><th scope="col">Montant</th>
+                    <th scope="col">État</th><th scope="col">Scénario</th><th scope="col">Notifications</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${payments.isEmpty()}"><td colspan="7">Aucun paiement.</td></tr>
+                <tr th:each="p : ${payments}">
+                    <td class="mg-nowrap">
+                        <a class="fr-link mg-mono" th:href="@{/admin/payments/{id}(id=${p.id})}" th:text="${p.id}">id</a>
+                        <p th:if="${p.parentId}" class="fr-badge fr-badge--sm fr-badge--no-icon">Récurrent</p>
+                    </td>
+                    <td class="mg-nowrap fr-text--sm" th:text="${@fmt.dateTime(p.createdAt)}">date</td>
+                    <td>
+                        <span th:text="${p.orderNumber}">cmd</span>
+                        <p th:if="${duplicateOrders.contains(p.orderNumber)}" class="fr-badge fr-badge--sm fr-badge--warning">Doublon</p>
+                    </td>
+                    <td class="mg-nowrap">
+                        <span th:text="${@fmt.money(p.amount, p.currency)}">0</span>
+                        <span th:if="${p.refundedAmount > 0}" class="fr-text--xs fr-mb-0 fr-hint-text" th:text="'remboursé ' + ${@fmt.money(p.refundedAmount, p.currency)}"></span>
+                    </td>
+                    <td><p th:replace="~{fragments/layout :: state(${p.state})}"></p>
+                        <span class="fr-text--xs" th:if="${p.subState}" th:text="${p.subState}"></span></td>
+                    <td class="fr-text--sm" th:text="${p.scenario}">MANUAL</td>
+                    <td class="fr-text--sm" th:text="${p.notificationMode}">NORMAL</td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Paiement ' + ${p.orderNumber})}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header role="banner" class="fr-header">
+    <div class="fr-header__body">
+        <div class="fr-container">
+            <div class="fr-header__body-row">
+                <div class="fr-header__brand">
+                    <div class="fr-header__brand-top">
+                        <div class="fr-header__logo"><p class="fr-logo">République<br>Française</p></div>
+                    </div>
+                    <div class="fr-header__service">
+                        <p class="fr-header__service-title">Passerelle de paiement <span class="fr-badge fr-badge--sm fr-badge--green-menthe">Simulation</span></p>
+                        <p class="fr-header__service-tagline">Page de paiement simulée par Mock GoPay — aucun débit réel</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div class="mg-gateway">
+        <div th:replace="~{fragments/layout :: flash}"></div>
+
+        <div class="fr-p-4w mg-box fr-mb-4w">
+            <p class="fr-text--sm fr-mb-1w">Commande <strong th:text="${p.orderNumber}">cmd</strong>
+                <span th:if="${p.orderDescription}" th:text="' — ' + ${p.orderDescription}"></span></p>
+            <p class="mg-amount" th:text="${@fmt.money(p.amount, p.currency)}">19,90 EUR</p>
+            <p class="fr-text--sm fr-mb-0">Paiement n° <span class="mg-mono" th:text="${p.id}">id</span>
+                <span th:if="${p.preauthorization}"> · <strong>préautorisation</strong> (les fonds sont bloqués, pas débités)</span>
+                <span th:if="${p.recurrenceCycle}" th:text="' · paiement récurrent ' + ${p.recurrenceCycle}"></span></p>
+            <ul th:if="${!items.isEmpty()}" class="fr-text--sm fr-mt-2w fr-mb-0">
+                <li th:each="it : ${items}" th:text="${it.count() ?: 1} + ' × ' + ${it.name()} + ' — ' + ${@fmt.money(it.amount(), p.currency)}"></li>
+            </ul>
+        </div>
+
+        <!-- Paiement déjà traité -->
+        <div th:unless="${p.state.pending}">
+            <div class="fr-alert fr-alert--info fr-mb-3w">
+                <h1 class="fr-alert__title">Ce paiement est terminé</h1>
+                <p>État : <strong th:text="${p.state.label}">PAID</strong>. Aucune nouvelle opération n'est possible.</p>
+            </div>
+            <a class="fr-btn" th:href="@{/gw/v3/{t}/return(t=${token})}" th:if="${p.returnUrl}">Retourner sur le site marchand</a>
+        </div>
+
+        <!-- Paiement en attente -->
+        <div th:if="${p.state.pending}">
+            <h1 class="fr-h3">Choisissez votre moyen de paiement</h1>
+            <div th:if="${p.subState == '_101'}" class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w">
+                <p>Un virement a été initié : le paiement sera confirmé à réception des fonds (action « Payer » ci-dessous ou depuis l'administration).</p>
+            </div>
+            <form method="post" th:action="@{/gw/v3/{t}/pay(t=${token})}" id="payForm">
+                <fieldset class="fr-fieldset" aria-labelledby="instr-legend">
+                    <legend class="fr-fieldset__legend" id="instr-legend">Moyen de paiement</legend>
+                    <div class="fr-fieldset__element" th:each="code : ${allowed}">
+                        <div class="fr-radio-group">
+                            <input type="radio" th:id="'instr-' + ${code}" name="instrument" th:value="${code}" th:checked="${code == selected}">
+                            <label class="fr-label" th:for="'instr-' + ${code}" th:text="${@fmt.instrument(code)}">Carte</label>
+                        </div>
+                    </div>
+                </fieldset>
+
+                <div class="fr-grid-row fr-grid-row--gutters">
+                    <div class="fr-col-12 fr-col-md-6">
+                        <div class="fr-input-group">
+                            <label class="fr-label" for="cardNumber">Numéro de carte <span class="fr-hint-text">Valeur fictive, utilisée seulement pour la carte</span></label>
+                            <input class="fr-input" id="cardNumber" name="cardNumber" value="4111 1111 1111 1111" autocomplete="off" inputmode="numeric">
+                        </div>
+                    </div>
+                    <div class="fr-col-6 fr-col-md-3">
+                        <div class="fr-input-group">
+                            <label class="fr-label" for="cardExpiration">Expiration <span class="fr-hint-text">MMAA</span></label>
+                            <input class="fr-input" id="cardExpiration" name="cardExpiration" value="1230" autocomplete="off" inputmode="numeric">
+                        </div>
+                    </div>
+                    <div class="fr-col-6 fr-col-md-3">
+                        <div class="fr-input-group">
+                            <label class="fr-label" for="cvv">CVV</label>
+                            <input class="fr-input" id="cvv" name="cvv" value="123" autocomplete="off" inputmode="numeric">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="fr-checkbox-group fr-checkbox-group--sm fr-mb-3w">
+                    <input type="checkbox" id="noRedirect" name="redirect" value="false">
+                    <label class="fr-label" for="noRedirect">Simuler la fermeture du navigateur (pas de retour vers return_url)
+                        <span class="fr-hint-text">Seule la notification informera alors votre application.</span></label>
+                </div>
+
+                <ul class="fr-btns-group fr-btns-group--inline-md fr-btns-group--icon-left">
+                    <li><button class="fr-btn fr-icon-check-line" type="submit" th:text="${p.preauthorization} ? 'Autoriser ' + ${@fmt.money(p.amount, p.currency)} : 'Payer ' + ${@fmt.money(p.amount, p.currency)}">Payer</button></li>
+                    <li><button class="fr-btn fr-btn--secondary fr-icon-bank-line" type="submit" th:formaction="@{/gw/v3/{t}/bank-pending(t=${token})}">Virement (en attente)</button></li>
+                </ul>
+            </form>
+
+            <hr class="fr-mt-4w">
+            <h2 class="fr-h5">Autres issues à simuler</h2>
+            <form method="post" th:action="@{/gw/v3/{t}/decline(t=${token})}" class="fr-mb-3w">
+                <input type="hidden" name="instrument" value="PAYMENT_CARD">
+                <div class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom">
+                    <div class="fr-col-12 fr-col-md-8">
+                        <div class="fr-select-group">
+                            <label class="fr-label" for="subState">Refus bancaire
+                                <span class="fr-hint-text">Comme chez GoPay, le paiement reste ouvert (PAYMENT_METHOD_CHOSEN) : le payeur peut réessayer.</span></label>
+                            <select class="fr-select" id="subState" name="subState">
+                                <option th:each="d : ${declines}" th:value="${d.key}" th:text="${d.value} + ' (' + ${d.key} + ')'"></option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="fr-col-12 fr-col-md-4">
+                        <button class="fr-btn fr-btn--tertiary fr-mb-3v" type="submit">Refuser le paiement</button>
+                    </div>
+                </div>
+            </form>
+            <ul class="fr-btns-group fr-btns-group--inline-md">
+                <li><form method="post" th:action="@{/gw/v3/{t}/cancel(t=${token})}"><button class="fr-btn fr-btn--tertiary" type="submit">Annuler et revenir au site</button></form></li>
+                <li><form method="post" th:action="@{/gw/v3/{t}/timeout(t=${token})}"><button class="fr-btn fr-btn--tertiary-no-outline" type="submit">Laisser expirer (TIMEOUTED)</button></form></li>
+            </ul>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    // Applique l'option « fermeture du navigateur » à tous les formulaires de la page.
+    (function () {
+        var cb = document.getElementById('noRedirect');
+        if (!cb) { return; }
+        document.querySelectorAll('form').forEach(function (f) {
+            if (f.id === 'payForm') { return; }
+            f.addEventListener('submit', function () {
+                if (cb.checked && !f.querySelector('input[name=redirect]')) {
+                    var i = document.createElement('input');
+                    i.type = 'hidden'; i.name = 'redirect'; i.value = 'false';
+                    f.appendChild(i);
+                }
+            });
+        });
+    })();
+</script>
+</body>
+</html>

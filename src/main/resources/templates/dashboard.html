@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Tableau de bord')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: header('dashboard')}"></header>
+<div th:replace="~{fragments/layout :: notice}"></div>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>Tableau de bord</h1>
+    <p class="fr-text--lead">Le mock écoute sur <code th:text="${baseUrl}">http://localhost:8089</code>.
+        Configurez votre client GoPay avec l'URL de base <code th:text="${baseUrl} + '/api'">/api</code>.</p>
+
+    <div class="fr-grid-row fr-grid-row--gutters fr-mb-4w">
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat"><p class="mg-stat__value" th:text="${total}">0</p><p class="mg-stat__label">Paiements</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat mg-stat--success"><p class="mg-stat__value" th:text="${paidCount}">0</p><p class="mg-stat__label">Payés</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${duplicateOrders > 0} ? 'mg-stat--warning'"><p class="mg-stat__value" th:text="${duplicateOrders}">0</p><p class="mg-stat__label">order_number en doublon</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${duplicateRefunds > 0} ? 'mg-stat--warning'"><p class="mg-stat__value" th:text="${duplicateRefunds}">0</p><p class="mg-stat__label">Remboursements en doublon probable</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat mg-stat--success"><p class="mg-stat__value" th:text="${delivered}">0</p><p class="mg-stat__label">Notifications délivrées</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${retrying > 0} ? 'mg-stat--warning'"><p class="mg-stat__value" th:text="${retrying}">0</p><p class="mg-stat__label">Notifications en attente / rejeu</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${abandoned > 0} ? 'mg-stat--error'"><p class="mg-stat__value" th:text="${abandoned}">0</p><p class="mg-stat__label">Notifications abandonnées</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat"><p class="mg-stat__value" th:text="${skipped}">0</p><p class="mg-stat__label">Notifications volontairement perdues</p></div></div>
+    </div>
+
+    <div class="fr-grid-row fr-grid-row--gutters">
+        <div class="fr-col-12 fr-col-lg-7">
+            <h2 class="fr-h4">Derniers paiements</h2>
+            <div class="fr-table fr-table--sm fr-table--no-caption">
+                <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+                    <table>
+                        <caption>Derniers paiements</caption>
+                        <thead><tr><th scope="col">Id</th><th scope="col">Commande</th><th scope="col">Montant</th><th scope="col">État</th></tr></thead>
+                        <tbody>
+                        <tr th:if="${recentPayments.isEmpty()}"><td colspan="4">Aucun paiement pour l'instant.</td></tr>
+                        <tr th:each="p : ${recentPayments}">
+                            <td><a class="fr-link fr-text--sm mg-mono" th:href="@{/admin/payments/{id}(id=${p.id})}" th:text="${p.id}">id</a></td>
+                            <td class="fr-text--sm" th:text="${p.orderNumber}">cmd</td>
+                            <td class="mg-nowrap fr-text--sm" th:text="${@fmt.money(p.amount, p.currency)}">0</td>
+                            <td><p th:replace="~{fragments/layout :: state(${p.state})}"></p></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div></div></div>
+            </div>
+            <h2 class="fr-h4">Dernières notifications</h2>
+            <div class="fr-table fr-table--sm fr-table--no-caption">
+                <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+                    <table>
+                        <caption>Dernières notifications</caption>
+                        <thead><tr><th scope="col">Paiement</th><th scope="col">État notifié</th><th scope="col">Statut</th><th scope="col">Tentatives</th></tr></thead>
+                        <tbody>
+                        <tr th:if="${recentDeliveries.isEmpty()}"><td colspan="4">Aucune notification pour l'instant.</td></tr>
+                        <tr th:each="d : ${recentDeliveries}">
+                            <td><a class="fr-link fr-text--sm mg-mono" th:href="@{/admin/payments/{id}(id=${d.paymentId})}" th:text="${d.paymentId}">id</a></td>
+                            <td class="fr-text--sm" th:text="${d.stateAtTrigger}">PAID</td>
+                            <td><p th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${d.status.badgeClass}" th:text="${d.status.label}">ok</p></td>
+                            <td class="fr-text--sm" th:text="${d.attempts} + '/' + ${d.maxAttempts}">1/7</td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div></div></div>
+            </div>
+            <p><a class="fr-link fr-icon-arrow-right-line fr-link--icon-right" th:href="@{/admin/notifications}">Journal complet des notifications</a></p>
+        </div>
+
+        <div class="fr-col-12 fr-col-lg-5">
+            <h2 class="fr-h4">Créer un paiement de test</h2>
+            <form th:action="@{/admin/quick-payment}" method="post" class="fr-p-3w mg-box">
+                <div class="fr-grid-row fr-grid-row--gutters">
+                    <div class="fr-col-7">
+                        <div class="fr-input-group">
+                            <label class="fr-label" for="amount">Montant</label>
+                            <input class="fr-input" type="text" inputmode="decimal" id="amount" name="amount" value="19,90" required>
+                        </div>
+                    </div>
+                    <div class="fr-col-5">
+                        <div class="fr-select-group">
+                            <label class="fr-label" for="currency">Devise</label>
+                            <select class="fr-select" id="currency" name="currency">
+                                <option value="EUR" selected>EUR</option><option value="CZK">CZK</option><option value="PLN">PLN</option>
+                                <option value="HUF">HUF</option><option value="GBP">GBP</option><option value="USD">USD</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="fr-input-group">
+                    <label class="fr-label" for="orderNumber">Numéro de commande (order_number)
+                        <span class="fr-hint-text">Réutilisez-le pour créer un doublon.</span></label>
+                    <input class="fr-input" type="text" id="orderNumber" name="orderNumber" th:value="${defaultOrderNumber}" required>
+                </div>
+                <div class="fr-input-group">
+                    <label class="fr-label" for="description">Description</label>
+                    <input class="fr-input" type="text" id="description" name="description" value="Adhésion annuelle">
+                </div>
+                <div class="fr-select-group">
+                    <label class="fr-label" for="scenario">Scénario</label>
+                    <select class="fr-select" id="scenario" name="scenario">
+                        <option th:each="s : ${scenarios}" th:value="${s}" th:text="${s.label} + ' — ' + ${s}" th:selected="${s == settings.defaultScenario}">s</option>
+                    </select>
+                </div>
+                <div class="fr-select-group">
+                    <label class="fr-label" for="notificationMode">Notifications</label>
+                    <select class="fr-select" id="notificationMode" name="notificationMode">
+                        <option th:each="m : ${notificationModes}" th:value="${m}" th:text="${m.label} + ' — ' + ${m}" th:selected="${m == settings.defaultNotificationMode}">m</option>
+                    </select>
+                </div>
+                <div class="fr-input-group">
+                    <label class="fr-label" for="notificationUrl">notification_url
+                        <span class="fr-hint-text">Par défaut : le récepteur de test intégré. Mettez l'URL de votre application.</span></label>
+                    <input class="fr-input" type="url" id="notificationUrl" name="notificationUrl" th:value="${baseUrl} + '/mock/echo/notify'">
+                </div>
+                <div class="fr-input-group">
+                    <label class="fr-label" for="returnUrl">return_url
+                        <span class="fr-hint-text">Par défaut : une page de retour de démonstration.</span></label>
+                    <input class="fr-input" type="url" id="returnUrl" name="returnUrl" th:value="${baseUrl} + '/mock/return'">
+                </div>
+                <fieldset class="fr-fieldset">
+                    <div class="fr-fieldset__element">
+                        <div class="fr-checkbox-group fr-checkbox-group--sm">
+                            <input type="checkbox" id="preauthorization" name="preauthorization" value="true">
+                            <label class="fr-label" for="preauthorization">Préautorisation (AUTHORIZED puis capture)</label>
+                        </div>
+                    </div>
+                    <div class="fr-fieldset__element">
+                        <div class="fr-checkbox-group fr-checkbox-group--sm">
+                            <input type="checkbox" id="recurrence" name="recurrence" value="true">
+                            <label class="fr-label" for="recurrence">Récurrence à la demande (ON_DEMAND)</label>
+                        </div>
+                    </div>
+                    <div class="fr-fieldset__element">
+                        <div class="fr-checkbox-group fr-checkbox-group--sm">
+                            <input type="checkbox" id="openGateway" name="openGateway" value="true" checked>
+                            <label class="fr-label" for="openGateway">Ouvrir la passerelle de paiement après création</label>
+                        </div>
+                    </div>
+                </fieldset>
+                <button class="fr-btn fr-btn--icon-left fr-icon-add-line" type="submit">Créer le paiement</button>
+            </form>
+
+            <div class="fr-callout fr-mt-4w">
+                <h3 class="fr-callout__title fr-h6">Connexion de votre application</h3>
+                <ul class="fr-callout__text fr-text--sm">
+                    <li>URL de base : <code th:text="${baseUrl} + '/api'">/api</code></li>
+                    <li th:if="${client}">client_id : <code th:text="${client.clientId}">id</code> — secret : <code th:text="${client.clientSecret}">secret</code></li>
+                    <li th:if="${client}">GoID : <code th:text="${client.goids}">goid</code></li>
+                    <li>Jetons actifs : <span th:text="${activeTokens}">0</span></li>
+                    <li>Scénario par défaut : <code th:text="${settings.defaultScenario}">MANUAL</code></li>
+                    <li th:if="${!#strings.isEmpty(settings.forcedNotificationUrl)}">URL de notification forcée : <code th:text="${settings.forcedNotificationUrl}">url</code></li>
+                </ul>
+                <a class="fr-btn fr-btn--secondary fr-btn--sm" th:href="@{/docs/integration-spring-boot}">Guide d'intégration Spring Boot</a>
+            </div>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
