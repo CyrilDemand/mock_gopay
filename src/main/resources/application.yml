@@ -1,0 +1,91 @@
+# =====================================================================
+#  Mock GoPay — configuration
+#  Toute valeur peut être surchargée par variable d'environnement
+#  (ex. MOCK_NOTIFICATIONS_FORCED_URL, SERVER_PORT) ou --propriete=valeur.
+# =====================================================================
+server:
+  port: 8089
+  # Décommenter pour n'écouter qu'en local (l'interface et l'API de pilotage ne sont pas authentifiées).
+  # address: 127.0.0.1
+  error:
+    include-message: always
+  servlet:
+    session:
+      # Pas de ;jsessionid dans les URL de redirection (passerelle, retour boutique)
+      tracking-modes: cookie
+
+spring:
+  application:
+    name: mock-gopay
+  datasource:
+    # Base H2 fichier : les paiements survivent à un redémarrage du mock (l'app marchande garde leurs ids).
+    url: jdbc:h2:file:./data/mockgopay;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+  thymeleaf:
+    cache: true
+  mvc:
+    format:
+      date-time: iso
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    doc-expansion: none
+    tags-sorter: alpha
+    try-it-out-enabled: true
+    persist-authorization: true
+    display-request-duration: true
+  default-produces-media-type: application/json
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+logging:
+  level:
+    fr.mockgopay: INFO
+
+mock:
+  # URL publique du mock, utilisée pour construire gw_url.
+  # Vide = déduite de la requête (http://localhost:8089 si l'app marchande appelle localhost).
+  public-base-url: ""
+  auth:
+    # true : seuls les clients ci-dessous sont acceptés. false : n'importe quel client_id/secret.
+    strict: true
+    token-ttl: 30m
+    clients:
+      - client-id: "1234567890"
+        client-secret: "mock-secret"
+        goids: [8123456789]
+  payment:
+    # MANUAL | AUTO_PAID | AUTO_DECLINED | AUTO_CANCELED | AUTO_TIMEOUTED | AUTO_BANK_TRANSFER | AUTO_PAID_AFTER_TIMEOUT
+    default-scenario: MANUAL
+    auto-delay: 2s
+    # Expiration des paiements non finalisés (0 = jamais)
+    timeout: 60m
+    # GoPay réel : false (deux paiements peuvent avoir le même order_number)
+    reject-duplicate-order-number: false
+    duplicate-refund-window: 2m
+    # FINISHED | ACCEPTED | FAILED
+    refund-mode: FINISHED
+    async-refund-delay: 5s
+  notifications:
+    # NORMAL | NONE | DUPLICATE | DELAYED
+    default-mode: NORMAL
+    # Si renseignée, toutes les notifications partent vers cette URL (ex. l'URL locale de l'app marchande
+    # alors que celle-ci envoie sa notification_url de production).
+    forced-url: ""
+    duplicate-count: 3
+    delay: 30s
+    retry-delays: 10s, 30s, 1m, 5m, 15m, 30m
+    max-attempts: 7
+    connect-timeout: 3s
+    read-timeout: 10s
+    notify-payment-method-chosen: true

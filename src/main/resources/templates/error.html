@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Erreur')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: header('')}"></header>
+<main id="content" role="main" class="fr-container fr-my-8w">
+    <div class="fr-grid-row fr-grid-row--gutters fr-grid-row--middle">
+        <div class="fr-col-12 fr-col-md-8">
+            <h1 th:text="${status == 404} ? 'Page non trouvée' : 'Erreur inattendue'">Erreur</h1>
+            <p class="fr-text--sm fr-mb-3w" th:text="'Erreur ' + ${status}">Erreur 500</p>
+            <p class="fr-text--lead" th:text="${message} ?: ${error}">message</p>
+            <ul class="fr-btns-group fr-btns-group--inline-md">
+                <li><a class="fr-btn" th:href="@{/}">Tableau de bord</a></li>
+            </ul>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head(${page.title})}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: header('docs')}"></header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div class="fr-grid-row fr-grid-row--gutters">
+        <div class="fr-col-12 fr-col-md-3">
+            <nav class="fr-sidemenu fr-sidemenu--sticky" role="navigation" aria-labelledby="fr-sidemenu-title">
+                <div class="fr-sidemenu__inner">
+                    <button class="fr-sidemenu__btn" hidden aria-controls="fr-sidemenu-wrapper" aria-expanded="false">Dans cette rubrique</button>
+                    <div class="fr-collapse" id="fr-sidemenu-wrapper">
+                        <div class="fr-sidemenu__title" id="fr-sidemenu-title">Documentation</div>
+                        <ul class="fr-sidemenu__list">
+                            <li th:each="d : ${pages}" class="fr-sidemenu__item" th:classappend="${d.slug == page.slug} ? 'fr-sidemenu__item--active'">
+                                <a class="fr-sidemenu__link" th:href="@{/docs/{s}(s=${d.slug})}" th:text="${d.title}"
+                                   th:attrappend="aria-current=${d.slug == page.slug} ? 'page'">titre</a>
+                            </li>
+                            <li class="fr-sidemenu__item"><a class="fr-sidemenu__link" th:href="@{/swagger-ui.html}">Swagger UI</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </nav>
+        </div>
+        <div class="fr-col-12 fr-col-md-9">
+            <article class="mg-doc" th:utext="${content}">contenu</article>
+            <nav role="navigation" class="fr-pagination fr-mt-6w" aria-label="Pagination de la documentation">
+                <ul class="fr-pagination__list">
+                    <li th:if="${previous}"><a class="fr-pagination__link fr-pagination__link--prev fr-pagination__link--lg-label" th:href="@{/docs/{s}(s=${previous.slug})}" th:text="${previous.title}">Préc.</a></li>
+                    <li th:if="${next}"><a class="fr-pagination__link fr-pagination__link--next fr-pagination__link--lg-label" th:href="@{/docs/{s}(s=${next.slug})}" th:text="${next.title}">Suiv.</a></li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

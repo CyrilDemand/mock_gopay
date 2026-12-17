@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="fr" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
+    <meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
+    <meta name="theme-color" content="#000091">
+    <title th:text="${title} + ' — Mock GoPay'">Mock GoPay</title>
+    <link rel="stylesheet" th:href="@{/webjars/gouvfr__dsfr/dist/dsfr.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/gouvfr__dsfr/dist/utility/icons/icons.min.css}">
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+    <link rel="apple-touch-icon" th:href="@{/webjars/gouvfr__dsfr/dist/favicon/apple-touch-icon.png}">
+    <link rel="icon" th:href="@{/webjars/gouvfr__dsfr/dist/favicon/favicon.svg}" type="image/svg+xml">
+    <link rel="shortcut icon" th:href="@{/webjars/gouvfr__dsfr/dist/favicon/favicon.ico}" type="image/x-icon">
+</head>
+<body>
+
+<div th:fragment="skiplinks" class="fr-skiplinks">
+    <nav class="fr-container" role="navigation" aria-label="Accès rapide">
+        <ul class="fr-skiplinks__list">
+            <li><a class="fr-link" href="#content">Contenu</a></li>
+            <li><a class="fr-link" href="#navigation">Menu</a></li>
+            <li><a class="fr-link" href="#footer">Pied de page</a></li>
+        </ul>
+    </nav>
+</div>
+
+<header th:fragment="header(active)" role="banner" class="fr-header">
+    <div class="fr-header__body">
+        <div class="fr-container">
+            <div class="fr-header__body-row">
+                <div class="fr-header__brand fr-enlarge-link">
+                    <div class="fr-header__brand-top">
+                        <div class="fr-header__logo">
+                            <p class="fr-logo">République<br>Française</p>
+                        </div>
+                        <div class="fr-header__navbar">
+                            <button class="fr-btn--menu fr-btn" data-fr-opened="false" aria-controls="modal-menu"
+                                    aria-haspopup="menu" id="button-menu" title="Menu">Menu</button>
+                        </div>
+                    </div>
+                    <div class="fr-header__service">
+                        <a th:href="@{/}" title="Accueil — Mock GoPay">
+                            <p class="fr-header__service-title">Mock GoPay
+                                <span class="fr-badge fr-badge--sm fr-badge--green-menthe">Simulation</span></p>
+                        </a>
+                        <p class="fr-header__service-tagline">Simulateur local de la passerelle de paiement GoPay</p>
+                    </div>
+                </div>
+                <div class="fr-header__tools">
+                    <div class="fr-header__tools-links">
+                        <ul class="fr-btns-group">
+                            <li><a class="fr-btn fr-icon-code-s-slash-line" th:href="@{/swagger-ui.html}">Swagger</a></li>
+                            <li><a class="fr-btn fr-icon-book-2-line" th:href="@{/docs}">Documentation</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="fr-header__menu fr-modal" id="modal-menu" aria-labelledby="button-menu">
+        <div class="fr-container">
+            <button class="fr-btn--close fr-btn" aria-controls="modal-menu" title="Fermer">Fermer</button>
+            <div class="fr-header__menu-links"></div>
+            <nav class="fr-nav" id="navigation" role="navigation" aria-label="Menu principal">
+                <ul class="fr-nav__list">
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/}" th:attrappend="aria-current=${active == 'dashboard'} ? 'page'">Tableau de bord</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/payments}" th:attrappend="aria-current=${active == 'payments'} ? 'page'">Paiements</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/notifications}" th:attrappend="aria-current=${active == 'notifications'} ? 'page'">Notifications</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/settings}" th:attrappend="aria-current=${active == 'settings'} ? 'page'">Scénarios &amp; pannes</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/docs}" th:attrappend="aria-current=${active == 'docs'} ? 'page'">Documentation</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/swagger-ui.html}">API (Swagger)</a></li>
+                </ul>
+            </nav>
+        </div>
+    </div>
+</header>
+
+<div th:fragment="notice" class="fr-notice fr-notice--info">
+    <div class="fr-container">
+        <div class="fr-notice__body">
+            <p>
+                <span class="fr-notice__title">Environnement de simulation.</span>
+                <span class="fr-notice__desc">Aucun paiement réel n'est effectué. Outil de test interne : ne pas exposer sur Internet.</span>
+            </p>
+        </div>
+    </div>
+</div>
+
+<div th:fragment="flash">
+    <div th:if="${flashSuccess}" class="fr-alert fr-alert--success fr-alert--sm fr-mb-3w" role="status">
+        <p th:text="${flashSuccess}">ok</p>
+    </div>
+    <div th:if="${flashError}" class="fr-alert fr-alert--error fr-alert--sm fr-mb-3w" role="alert">
+        <p th:text="${flashError}">erreur</p>
+    </div>
+    <div th:if="${flashWarning}" class="fr-alert fr-alert--warning fr-alert--sm fr-mb-3w" role="alert">
+        <p th:text="${flashWarning}">attention</p>
+    </div>
+</div>
+
+<footer th:fragment="footer" class="fr-footer" role="contentinfo" id="footer">
+    <div class="fr-container">
+        <div class="fr-footer__body">
+            <div class="fr-footer__brand fr-enlarge-link">
+                <a th:href="@{/}" title="Retour à l'accueil — Mock GoPay">
+                    <p class="fr-logo">République<br>Française</p>
+                </a>
+            </div>
+            <div class="fr-footer__content">
+                <p class="fr-footer__content-desc">
+                    Mock GoPay simule l'API REST GoPay (paiements, remboursements, préautorisations, récurrences)
+                    et, surtout, envoie les notifications (webhooks) vers vos applications hébergées hors d'Internet.
+                </p>
+                <ul class="fr-footer__content-list">
+                    <li class="fr-footer__content-item"><a class="fr-footer__content-link" th:href="@{/docs}">Documentation</a></li>
+                    <li class="fr-footer__content-item"><a class="fr-footer__content-link" th:href="@{/swagger-ui.html}">Swagger UI</a></li>
+                    <li class="fr-footer__content-item"><a class="fr-footer__content-link" th:href="@{/v3/api-docs/1-tout}">OpenAPI JSON</a></li>
+                    <li class="fr-footer__content-item"><a class="fr-footer__content-link" th:href="@{/actuator/health}">Santé</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="fr-footer__bottom">
+            <ul class="fr-footer__bottom-list">
+                <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" th:href="@{/docs/doublons-et-pieges}">Doublons et pièges</a></li>
+                <li class="fr-footer__bottom-item"><a class="fr-footer__bottom-link" th:href="@{/docs/erreurs}">Codes d'erreur</a></li>
+            </ul>
+            <div class="fr-footer__bottom-copy">
+                <p>Outil de test interne — interface conforme au Système de design de l'État (DSFR), embarqué sans accès Internet.</p>
+            </div>
+        </div>
+    </div>
+</footer>
+
+<th:block th:fragment="scripts">
+    <script type="module" th:src="@{/webjars/gouvfr__dsfr/dist/dsfr.module.min.js}"></script>
+    <script nomodule th:src="@{/webjars/gouvfr__dsfr/dist/dsfr.nomodule.min.js}"></script>
+</th:block>
+
+<p th:fragment="state(state)" th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${state.badgeClass}" th:text="${state.label}">état</p>
+
+</body>
+</html>

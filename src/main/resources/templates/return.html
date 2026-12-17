@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Retour boutique (démonstration)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: header('')}"></header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <h1>Retour sur la « boutique » de démonstration</h1>
+    <p>Le payeur a été redirigé vers <code>return_url?id=<span th:text="${paymentId}">id</span></code>.</p>
+    <div class="fr-callout fr-callout--yellow-tournesol">
+        <h2 class="fr-callout__title fr-h6">Ce que doit faire votre application ici</h2>
+        <p class="fr-callout__text">Ne jamais croire le navigateur : appeler <code>GET /api/payments/payment/{id}</code> et
+            afficher le résultat selon l'état renvoyé. La notification peut arriver avant, pendant ou après ce retour.</p>
+    </div>
+    <div th:if="${payment}" class="fr-mt-4w">
+        <p>État actuel du paiement <strong th:text="${payment.id}">id</strong> :
+            <span th:replace="~{fragments/layout :: state(${payment.state})}"></span></p>
+        <a class="fr-btn" th:href="@{/admin/payments/{id}(id=${payment.id})}">Voir le paiement dans le mock</a>
+    </div>
+    <div th:if="${payment == null}" class="fr-alert fr-alert--warning fr-mt-4w"><p>Paiement inconnu.</p></div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
