@@ -58,6 +58,7 @@ Dans `src/main/resources/docs`, affichée aussi dans l'interface :
 5. [Codes d'erreur](src/main/resources/docs/05-erreurs.md)
 6. [Doublons et pièges](src/main/resources/docs/06-doublons-et-pieges.md)
 7. [Intégration Spring Boot](src/main/resources/docs/07-integration-spring-boot.md)
+8. [Cycle de vie Worldline Direct et équivalences SIPS](src/main/resources/docs/08-cycle-de-vie-et-sips.md)
 
 ## Tests
 

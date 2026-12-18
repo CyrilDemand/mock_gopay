@@ -25,6 +25,6 @@
 .mg-amount { font-size: 2.5rem; font-weight: 700; line-height: 3rem; margin: 0; }
 .mg-doc pre { background: var(--background-alt-grey); padding: 1rem; overflow: auto; font-size: .8125rem; }
 .mg-doc code { font-size: .875em; }
-.mg-doc table { width: 100%; }
+.mg-doc table { width: 100%; display: block; overflow-x: auto; }
 .mg-actions form { display: inline-block; margin: 0 .5rem .5rem 0; }
 .mg-box { background-color: var(--background-alt-grey); }
