@@ -3,21 +3,25 @@
 <head th:replace="~{fragments/layout :: head('Retour boutique (démonstration)')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: skiplinks}"></div>
-<header th:replace="~{fragments/layout :: header('')}"></header>
+<header th:replace="~{fragments/layout :: siteHeader('')}"></header>
 <main id="content" role="main" class="fr-container fr-my-6w">
     <h1>Retour sur la « boutique » de démonstration</h1>
-    <p>Le payeur a été redirigé vers <code>return_url?id=<span th:text="${paymentId}">id</span></code>.</p>
+    <p>Le client a été redirigé vers <code>returnUrl?RETURNMAC=<span th:text="${mac}">mac</span>&amp;hostedCheckoutId=<span th:text="${hostedCheckoutId}">id</span></code>.</p>
     <div class="fr-callout fr-callout--yellow-tournesol">
         <h2 class="fr-callout__title fr-h6">Ce que doit faire votre application ici</h2>
-        <p class="fr-callout__text">Ne jamais croire le navigateur : appeler <code>GET /api/payments/payment/{id}</code> et
-            afficher le résultat selon l'état renvoyé. La notification peut arriver avant, pendant ou après ce retour.</p>
+        <p class="fr-callout__text">Comparer RETURNMAC à celui reçu à la création, puis appeler
+            <code>GET /v2/{PSPID}/hostedcheckouts/{hostedCheckoutId}</code> et décider selon
+            <code>createdPaymentOutput.paymentStatusCategory</code>. Ne jamais croire le navigateur ; les webhooks peuvent
+            arriver avant, pendant ou après ce retour.</p>
     </div>
-    <div th:if="${payment}" class="fr-mt-4w">
-        <p>État actuel du paiement <strong th:text="${payment.id}">id</strong> :
-            <span th:replace="~{fragments/layout :: state(${payment.state})}"></span></p>
-        <a class="fr-btn" th:href="@{/admin/payments/{id}(id=${payment.id})}">Voir le paiement dans le mock</a>
+    <div th:if="${p}" class="fr-mt-4w">
+        <p>RETURNMAC : <strong th:text="${macOk} ? 'conforme' : 'NON conforme'">ok</strong>.
+            Session : <strong th:text="${p.checkoutStatus.name()}">PAYMENT_CREATED</strong>
+            <span th:if="${p.hasPayment()}"> — paiement <span class="mg-mono" th:text="${p.currentId}">id</span> :
+                <p th:replace="~{fragments/layout :: state(${p.status})}"></p></span></p>
+        <a class="fr-btn" th:href="@{/admin/payments/{id}(id=${p.id})}">Voir la session dans le mock</a>
     </div>
-    <div th:if="${payment == null}" class="fr-alert fr-alert--warning fr-mt-4w"><p>Paiement inconnu.</p></div>
+    <div th:if="${p == null}" class="fr-alert fr-alert--warning fr-mt-4w"><p>Session inconnue.</p></div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>

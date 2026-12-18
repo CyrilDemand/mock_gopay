@@ -3,89 +3,64 @@
 <head th:replace="~{fragments/layout :: head('Paiements')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: skiplinks}"></div>
-<header th:replace="~{fragments/layout :: header('payments')}"></header>
+<header th:replace="~{fragments/layout :: siteHeader('payments')}"></header>
 <main id="content" role="main" class="fr-container fr-my-6w">
     <div th:replace="~{fragments/layout :: flash}"></div>
     <h1>Paiements</h1>
+    <p>Une ligne par session de hosted checkout. L'identifiant de paiement Worldline (<code>…_0</code>) n'existe
+        qu'une fois que le client a validé ou refusé sa carte.</p>
 
-    <form method="get" th:action="@{/admin/payments}" class="fr-mb-4w">
-        <div class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom">
-            <div class="fr-col-12 fr-col-md-3">
-                <div class="fr-input-group">
-                    <label class="fr-label" for="q">Recherche <span class="fr-hint-text">Id, order_number ou description</span></label>
-                    <input class="fr-input" type="search" id="q" name="q" th:value="${q}">
-                </div>
-            </div>
-            <div class="fr-col-12 fr-col-md-2">
-                <div class="fr-select-group">
-                    <label class="fr-label" for="state">État</label>
-                    <select class="fr-select" id="state" name="state">
-                        <option value="">Tous</option>
-                        <option th:each="s : ${states}" th:value="${s}" th:text="${s.label}" th:selected="${s == state}">s</option>
-                    </select>
-                </div>
-            </div>
-            <div class="fr-col-12 fr-col-md-3">
-                <div class="fr-select-group">
-                    <label class="fr-label" for="goid">Boutique</label>
-                    <select class="fr-select" id="goid" name="goid">
-                        <option value="">Toutes</option>
-                        <option th:each="s : ${shops}" th:value="${s.goid}" th:text="${s.name} + ' (' + ${s.goid} + ')'"
-                                th:selected="${s.goid == goid}">shop</option>
-                    </select>
-                </div>
-            </div>
-            <div class="fr-col-12 fr-col-md-2">
-                <div class="fr-checkbox-group fr-checkbox-group--sm fr-mb-3v">
-                    <input type="checkbox" id="duplicates" name="duplicates" value="true" th:checked="${duplicates}">
-                    <label class="fr-label" for="duplicates">Doublons seulement</label>
-                </div>
-            </div>
-            <div class="fr-col-12 fr-col-md-2">
-                <button class="fr-btn fr-btn--icon-left fr-icon-search-line fr-mb-3v" type="submit">Filtrer</button>
-            </div>
-        </div>
+    <form method="get" th:action="@{/admin/payments}" class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom fr-mb-3w">
+        <div class="fr-col-12 fr-col-md-4"><div class="fr-select-group">
+            <label class="fr-label" for="f-merchant">PSPID</label>
+            <select class="fr-select" id="f-merchant" name="merchantId">
+                <option value="">Tous</option>
+                <option th:each="m : ${merchants}" th:value="${m.pspid}" th:text="${m.pspid}" th:selected="${m.pspid == merchantId}">x</option>
+            </select>
+        </div></div>
+        <div class="fr-col-12 fr-col-md-4"><div class="fr-input-group">
+            <label class="fr-label" for="f-q">merchantReference</label>
+            <input class="fr-input" id="f-q" name="q" th:value="${q}">
+        </div></div>
+        <div class="fr-col-12 fr-col-md-4"><button class="fr-btn" type="submit">Filtrer</button></div>
     </form>
 
-    <div class="fr-table fr-table--sm">
+    <div th:unless="${duplicateRefs.isEmpty()}" class="fr-alert fr-alert--warning fr-alert--sm fr-mb-3w">
+        <p>merchantReference utilisées plusieurs fois :
+            <th:block th:each="r, it : ${duplicateRefs}"><a th:href="@{/admin/payments(q=${r})}" th:text="${r}">ref</a><span th:unless="${it.last}">, </span></th:block>.
+            Worldline les accepte : voir <a th:href="@{/docs/doublons-et-pieges}">Doublons et pièges</a>.</p>
+    </div>
+
+    <p th:if="${payments.isEmpty()}">Aucun paiement.</p>
+    <th:block th:unless="${payments.isEmpty()}">
+    <div th:replace="~{admin/payments :: paymentTable(${payments})}"></div>
+    </th:block>
+    <th:block th:if="false">
+    <div th:fragment="paymentTable(list)" class="fr-table fr-table--sm fr-table--no-caption">
         <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
             <table>
-                <caption th:text="${payments.size()} + ' paiement(s)'">Paiements</caption>
-                <thead>
-                <tr>
-                    <th scope="col">Id</th><th scope="col">Créé le</th><th scope="col">Boutique</th><th scope="col">order_number</th><th scope="col">Montant</th>
-                    <th scope="col">État</th><th scope="col">Scénario</th><th scope="col">Notifications</th>
-                </tr>
-                </thead>
+                <caption>Paiements</caption>
+                <thead><tr><th>Créé</th><th>PSPID</th><th>Référence</th><th>Montant</th><th>Session</th><th>Paiement</th></tr></thead>
                 <tbody>
-                <tr th:if="${payments.isEmpty()}"><td colspan="8">Aucun paiement.</td></tr>
-                <tr th:each="p : ${payments}">
-                    <td class="mg-nowrap">
-                        <a class="fr-link mg-mono" th:href="@{/admin/payments/{id}(id=${p.id})}" th:text="${p.id}">id</a>
-                        <p th:if="${p.parentId}" class="fr-badge fr-badge--sm fr-badge--no-icon">Récurrent</p>
-                    </td>
-                    <td class="mg-nowrap fr-text--sm" th:text="${@fmt.dateTime(p.createdAt)}">date</td>
-                    <td class="fr-text--sm">
-                        <a class="fr-link fr-text--sm" th:href="@{/admin/payments(goid=${p.goid})}" th:text="${@shopService.label(p.goid)}"
-                           th:title="'GoID ' + ${p.goid}">boutique</a>
-                    </td>
+                <tr th:each="p : ${list}">
+                    <td class="mg-nowrap" th:text="${@fmt.dateTime(p.createdAt)}">date</td>
+                    <td th:text="${p.merchantId}">pspid</td>
+                    <td><a th:href="@{/admin/payments/{id}(id=${p.id})}" th:text="${p.merchantReference} ?: ${p.id}">ref</a></td>
+                    <td class="mg-nowrap" th:text="${@fmt.money(p.amount, p.currency)}">10 €</td>
+                    <td><p th:replace="~{fragments/layout :: state(${p.checkoutStatus})}"></p></td>
                     <td>
-                        <span th:text="${p.orderNumber}">cmd</span>
-                        <p th:if="${duplicateOrders.contains(p.orderNumber)}" class="fr-badge fr-badge--sm fr-badge--warning">Doublon</p>
+                        <th:block th:if="${p.status}">
+                            <p th:replace="~{fragments/layout :: state(${p.status})}"></p>
+                            <span class="mg-mono fr-text--xs" th:text="${p.currentId}">id</span>
+                        </th:block>
+                        <span th:unless="${p.status}" class="fr-hint-text">—</span>
                     </td>
-                    <td class="mg-nowrap">
-                        <span th:text="${@fmt.money(p.amount, p.currency)}">0</span>
-                        <span th:if="${p.refundedAmount > 0}" class="fr-text--xs fr-mb-0 fr-hint-text" th:text="'remboursé ' + ${@fmt.money(p.refundedAmount, p.currency)}"></span>
-                    </td>
-                    <td><p th:replace="~{fragments/layout :: state(${p.state})}"></p>
-                        <span class="fr-text--xs" th:if="${p.subState}" th:text="${p.subState}"></span></td>
-                    <td class="fr-text--sm" th:text="${p.scenario}">MANUAL</td>
-                    <td class="fr-text--sm" th:text="${p.notificationMode}">NORMAL</td>
                 </tr>
                 </tbody>
             </table>
         </div></div></div>
     </div>
+    </th:block>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>

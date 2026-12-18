@@ -3,9 +3,8 @@
 <head th:replace="~{fragments/layout :: head('Paiement ' + ${p.id})}"></head>
 <body>
 <div th:replace="~{fragments/layout :: skiplinks}"></div>
-<header th:replace="~{fragments/layout :: header('payments')}"></header>
-<main id="content" role="main" class="fr-container fr-mb-6w"
-      th:attr="data-autorefresh=${autoRefresh}">
+<header th:replace="~{fragments/layout :: siteHeader('payments')}"></header>
+<main id="content" role="main" class="fr-container fr-mb-6w">
     <nav role="navigation" class="fr-breadcrumb" aria-label="vous êtes ici :">
         <button class="fr-breadcrumb__button" aria-expanded="false" aria-controls="breadcrumb">Voir le fil d’Ariane</button>
         <div class="fr-collapse" id="breadcrumb">
@@ -20,34 +19,25 @@
 
     <div class="fr-grid-row fr-grid-row--middle fr-mb-2w">
         <div class="fr-col">
-            <h1 class="fr-mb-1w">Paiement <span class="mg-mono" th:text="${p.id}">id</span></h1>
+            <h1 class="fr-mb-1w"><span th:text="${p.merchantReference} ?: 'Paiement'">ref</span>
+                <span class="fr-text--lg mg-mono" th:text="${p.currentId}">id</span></h1>
             <p class="fr-mb-0">
-                <span th:replace="~{fragments/layout :: state(${p.state})}"></span>
-                <span th:if="${p.subState}" class="fr-badge fr-badge--sm fr-badge--no-icon" th:text="${p.subState} + ' · ' + ${@fmt.subState(p.subState)}">sub</span>
-                <span th:if="${p.preauthorization}" class="fr-badge fr-badge--sm fr-badge--purple-glycine fr-badge--no-icon" th:text="'Préautorisation ' + ${p.preauthorizationState}">preauth</span>
-                <span th:if="${p.recurrenceCycle}" class="fr-badge fr-badge--sm fr-badge--blue-ecume fr-badge--no-icon" th:text="'Récurrence ' + ${p.recurrenceCycle} + ' ' + ${p.recurrenceState}">rec</span>
+                <span th:replace="~{fragments/layout :: state(${p.checkoutStatus})}"></span>
+                <th:block th:if="${p.status}"><span th:replace="~{fragments/layout :: state(${p.status})}"></span>
+                    <span class="fr-badge fr-badge--sm fr-badge--no-icon" th:text="'statusCode ' + ${p.statusCode} + ' · ' + ${p.statusCategory}">code</span></th:block>
             </p>
         </div>
         <div class="fr-col-auto">
             <a class="fr-btn fr-btn--secondary fr-btn--sm fr-btn--icon-left fr-icon-refresh-line" th:href="@{/admin/payments/{id}(id=${p.id})}">Actualiser</a>
-            <a class="fr-btn fr-btn--sm fr-btn--icon-left fr-icon-bank-card-line" th:href="${gwUrl}" th:if="${p.state.pending}">Ouvrir la passerelle</a>
+            <a th:if="${open}" class="fr-btn fr-btn--sm fr-btn--icon-left fr-icon-bank-card-line" th:href="@{/hostedcheckout/{id}(id=${p.hostedCheckoutId})}">Ouvrir la page de paiement</a>
         </div>
     </div>
 
-    <p th:if="${autoRefresh}" class="fr-text--sm fr-hint-text"><span class="fr-icon-time-line fr-icon--sm" aria-hidden="true"></span>
-        Action ou notification en cours : la page s'actualise automatiquement.</p>
-
-    <div th:if="${!sameOrder.isEmpty()}" class="fr-alert fr-alert--warning fr-mb-3w">
-        <h2 class="fr-alert__title">Doublon d'order_number</h2>
-        <p>D'autres paiements portent l'order_number <strong th:text="${p.orderNumber}">x</strong> :
-            <th:block th:each="o, it : ${sameOrder}"><a th:href="@{/admin/payments/{id}(id=${o.id})}" th:text="${o.id} + ' (' + ${o.state} + ')'">id</a><span th:unless="${it.last}">, </span></th:block>.
-            GoPay ne refuse pas les doublons : c'est à votre application de les éviter (voir <a th:href="@{/docs/doublons-et-pieges}">Doublons et pièges</a>).</p>
+    <div th:if="${p.autoActionAt}" class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w">
+        <p>Action automatique du scénario <strong th:text="${p.scenario}">AUTO_PAID</strong> prévue à <span th:text="${@fmt.time(p.autoActionAt)}">t</span>.</p>
     </div>
-    <div th:if="${p.scheduledAction}" class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w">
-        <p>Action automatique programmée : <strong th:text="${p.scheduledAction}">PAY</strong> à <span th:text="${@fmt.time(p.scheduledAt)}">t</span> (scénario <span th:text="${p.scenario}"></span>).</p>
-    </div>
-    <div th:if="${notificationTarget == null}" class="fr-alert fr-alert--warning fr-alert--sm fr-mb-3w">
-        <p>Aucune notification_url : ce paiement ne sera jamais notifié.</p>
+    <div th:if="${webhookUrls.isEmpty()}" class="fr-alert fr-alert--warning fr-alert--sm fr-mb-3w">
+        <p>Aucune URL de webhook (ni dans la requête, ni sur le PSPID, ni sur son groupe) : aucun webhook ne partira.</p>
     </div>
 
     <div class="fr-grid-row fr-grid-row--gutters">
@@ -58,25 +48,23 @@
                     <table>
                         <caption>Informations</caption>
                         <tbody>
-                        <tr><th scope="row">order_number</th><td th:text="${p.orderNumber}"></td></tr>
-                        <tr><th scope="row">Description</th><td th:text="${p.orderDescription}"></td></tr>
-                        <tr><th scope="row">Montant</th><td th:text="${@fmt.money(p.amount, p.currency)} + (${p.originalAmount != p.amount} ? ' (initial ' + ${@fmt.money(p.originalAmount, p.currency)} + ')' : '')"></td></tr>
-                        <tr><th scope="row">Remboursé</th><td th:text="${@fmt.money(p.refundedAmount, p.currency)} + ' — reste ' + ${@fmt.money(p.remainingRefundable, p.currency)}"></td></tr>
-                        <tr><th scope="row">Moyen de paiement</th><td th:text="${@fmt.instrument(p.paymentInstrument)} + (${p.cardNumber} ? ' — ' + ${p.cardBrand} + ' ' + ${p.cardNumber} : '')"></td></tr>
-                        <tr><th scope="row">Payeur</th><td th:text="(${p.contactFullName} ?: '—') + (${p.contactEmail} ? ' <' + ${p.contactEmail} + '>' : '')"></td></tr>
-                        <tr><th scope="row">Boutique</th><td>
-                            <a class="fr-link" th:href="@{/admin/payments(goid=${p.goid})}" th:text="${@shopService.label(p.goid)}">boutique</a>
-                            <span class="fr-hint-text" th:text="'GoID ' + ${p.goid} + ' · client ' + ${p.clientId}"></span></td></tr>
-                        <tr><th scope="row">Scénario</th><td th:text="${p.scenario.label} + ' (' + ${p.scenario} + ')'"></td></tr>
-                        <tr><th scope="row">Notifications</th><td th:text="${p.notificationMode.label} + ' (' + ${p.notificationMode} + ')'"></td></tr>
+                        <tr><th scope="row">PSPID</th><td th:text="${p.merchantId}"></td></tr>
+                        <tr><th scope="row">hostedCheckoutId</th><td class="mg-mono" th:text="${p.hostedCheckoutId}"></td></tr>
+                        <tr><th scope="row">Montant</th><td th:text="${@fmt.money(p.amount, p.currency)}"></td></tr>
+                        <tr><th scope="row">authorizationMode</th><td th:text="${p.authorizationMode}"></td></tr>
+                        <tr><th scope="row">Capturé</th><td th:text="${@fmt.money(p.capturedAmount, p.currency)} + (${p.pendingCaptureAmount > 0} ? ' (+ ' + ${@fmt.money(p.pendingCaptureAmount, p.currency)} + ' en cours)' : '')"></td></tr>
+                        <tr><th scope="row">Remboursé</th><td th:text="${@fmt.money(p.refundedAmount, p.currency)} + (${p.pendingRefundAmount > 0} ? ' (+ ' + ${@fmt.money(p.pendingRefundAmount, p.currency)} + ' en cours)' : '')"></td></tr>
+                        <tr th:if="${p.cardNumber}"><th scope="row">Carte</th><td th:text="${@fmt.product(p.paymentProductId)} + ' ' + ${p.cardNumber} + ' (' + ${p.cardExpiry} + ')'"></td></tr>
+                        <tr th:if="${p.errorCode}"><th scope="row">Erreur</th><td th:text="${p.errorCode} + ' — ' + ${p.errorMessage}"></td></tr>
+                        <tr><th scope="row">merchantParameters</th><td class="mg-mono" th:text="${p.merchantParameters} ?: '—'"></td></tr>
+                        <tr><th scope="row">Scénario</th><td th:text="${p.scenario.label}"></td></tr>
+                        <tr><th scope="row">Webhooks</th><td th:text="${webhookMode.label}"></td></tr>
                         <tr><th scope="row">Créé / modifié</th><td th:text="${@fmt.dateTime(p.createdAt)} + ' / ' + ${@fmt.dateTime(p.updatedAt)}"></td></tr>
-                        <tr th:if="${p.expiresAt}"><th scope="row">Expire le</th><td th:text="${@fmt.dateTime(p.expiresAt)}"></td></tr>
-                        <tr th:if="${p.parentId}"><th scope="row">Paiement parent</th><td><a th:href="@{/admin/payments/{id}(id=${p.parentId})}" th:text="${p.parentId}"></a></td></tr>
-                        <tr th:if="${!children.isEmpty()}"><th scope="row">Paiements récurrents</th><td>
-                            <th:block th:each="c, it : ${children}"><a th:href="@{/admin/payments/{id}(id=${c.id})}" th:text="${c.id} + ' (' + ${c.state} + ')'"></a><span th:unless="${it.last}">, </span></th:block></td></tr>
-                        <tr><th scope="row">gw_url</th><td class="mg-url"><a th:href="${gwUrl}" th:text="${gwUrl}"></a></td></tr>
-                        <tr><th scope="row">return_url</th><td class="mg-url" th:text="${p.returnUrl}"></td></tr>
-                        <tr><th scope="row">URL notifiée</th><td class="mg-url" th:text="${notificationTarget} ?: '—'"></td></tr>
+                        <tr><th scope="row">Session expire</th><td th:text="${@fmt.dateTime(p.expiresAt)}"></td></tr>
+                        <tr><th scope="row">returnUrl</th><td class="mg-url" th:text="${returnUrl} ?: '—'"></td></tr>
+                        <tr><th scope="row">URL(s) de webhook</th><td class="mg-url">
+                            <th:block th:each="u, it : ${webhookUrls}"><span th:text="${u}"></span><br th:unless="${it.last}"></th:block>
+                            <span th:if="${webhookUrls.isEmpty()}">—</span></td></tr>
                         </tbody>
                     </table>
                 </div></div></div>
@@ -85,220 +73,102 @@
 
         <div class="fr-col-12 fr-col-lg-6">
             <h2 class="fr-h5">Actions</h2>
-            <div class="fr-accordions-group">
-                <section class="fr-accordion" th:if="${p.state.pending}">
-                    <h3 class="fr-accordion__title"><button class="fr-accordion__btn" aria-expanded="true" aria-controls="acc-payer">Simuler le payeur</button></h3>
-                    <div class="fr-collapse" id="acc-payer">
-                        <div class="mg-actions">
-                            <form method="post" th:action="@{/admin/payments/{id}/payer-action(id=${p.id})}"><input type="hidden" name="action" value="PAY">
-                                <button class="fr-btn fr-btn--sm" type="submit" th:text="${p.preauthorization} ? 'Préautoriser' : 'Payer'">Payer</button></form>
-                            <form method="post" th:action="@{/admin/payments/{id}/payer-action(id=${p.id})}"><input type="hidden" name="action" value="BANK_TRANSFER_PENDING">
-                                <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Virement en attente (_101)</button></form>
-                            <form method="post" th:action="@{/admin/payments/{id}/payer-action(id=${p.id})}"><input type="hidden" name="action" value="CANCEL">
-                                <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Annuler</button></form>
-                            <form method="post" th:action="@{/admin/payments/{id}/payer-action(id=${p.id})}"><input type="hidden" name="action" value="TIMEOUT">
-                                <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Expirer</button></form>
-                        </div>
-                        <form method="post" th:action="@{/admin/payments/{id}/payer-action(id=${p.id})}" class="fr-mt-2w">
-                            <input type="hidden" name="action" value="DECLINE">
-                            <div class="fr-select-group">
-                                <label class="fr-label" for="declineSub">Refus bancaire</label>
-                                <select class="fr-select" id="declineSub" name="subState">
-                                    <option th:each="d : ${declines}" th:value="${d.key}" th:text="${d.key} + ' — ' + ${d.value}"></option>
-                                </select>
-                            </div>
-                            <button class="fr-btn fr-btn--sm fr-btn--tertiary" type="submit">Simuler le refus</button>
-                        </form>
-                    </div>
-                </section>
-
-                <section class="fr-accordion" th:if="${p.state.name() == 'PAID' or p.state.name() == 'PARTIALLY_REFUNDED'}">
-                    <h3 class="fr-accordion__title"><button class="fr-accordion__btn" aria-expanded="true" aria-controls="acc-refund">Rembourser</button></h3>
-                    <div class="fr-collapse" id="acc-refund">
-                        <form method="post" th:action="@{/admin/payments/{id}/refund(id=${p.id})}">
-                            <div class="fr-input-group">
-                                <label class="fr-label" for="refundAmount">Montant (<span th:text="${p.currency}"></span>)
-                                    <span class="fr-hint-text">Mêmes règles que l'API (mode de remboursement, détection des doublons).</span></label>
-                                <input class="fr-input" id="refundAmount" name="amount" inputmode="decimal"
-                                       th:value="${#numbers.formatDecimal(p.remainingRefundable / 100.0, 1, 2, 'COMMA')}">
-                            </div>
-                            <button class="fr-btn fr-btn--sm" type="submit">Rembourser</button>
-                        </form>
-                    </div>
-                </section>
-
-                <section class="fr-accordion" th:if="${p.state.name() == 'AUTHORIZED'}">
-                    <h3 class="fr-accordion__title"><button class="fr-accordion__btn" aria-expanded="true" aria-controls="acc-preauth">Préautorisation</button></h3>
-                    <div class="fr-collapse" id="acc-preauth">
-                        <form method="post" th:action="@{/admin/payments/{id}/capture(id=${p.id})}">
-                            <div class="fr-input-group">
-                                <label class="fr-label" for="captureAmount">Montant à capturer <span class="fr-hint-text">Vide = capture totale</span></label>
-                                <input class="fr-input" id="captureAmount" name="amount" inputmode="decimal">
-                            </div>
-                            <button class="fr-btn fr-btn--sm" type="submit">Capturer</button>
-                        </form>
-                        <form method="post" th:action="@{/admin/payments/{id}/void-authorization(id=${p.id})}" class="fr-mt-2w">
-                            <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Annuler la préautorisation</button>
-                        </form>
-                    </div>
-                </section>
-
-                <section class="fr-accordion" th:if="${p.recurrenceCycle == 'ON_DEMAND' and p.recurrenceState == 'STARTED'}">
-                    <h3 class="fr-accordion__title"><button class="fr-accordion__btn" aria-expanded="false" aria-controls="acc-rec">Récurrence</button></h3>
-                    <div class="fr-collapse" id="acc-rec">
-                        <form method="post" th:action="@{/admin/payments/{id}/recurrence(id=${p.id})}">
-                            <div class="fr-input-group">
-                                <label class="fr-label" for="recAmount">Montant de l'échéance</label>
-                                <input class="fr-input" id="recAmount" name="amount" inputmode="decimal" th:value="${#numbers.formatDecimal(p.amount / 100.0, 1, 2, 'COMMA')}">
-                            </div>
-                            <button class="fr-btn fr-btn--sm" type="submit">Créer un paiement récurrent</button>
-                        </form>
-                        <form method="post" th:action="@{/admin/payments/{id}/void-recurrence(id=${p.id})}" class="fr-mt-2w">
-                            <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Arrêter la récurrence</button>
-                        </form>
-                    </div>
-                </section>
-
-                <section class="fr-accordion">
-                    <h3 class="fr-accordion__title"><button class="fr-accordion__btn" aria-expanded="false" aria-controls="acc-notify">Envoyer une notification</button></h3>
-                    <div class="fr-collapse" id="acc-notify">
-                        <form method="post" th:action="@{/admin/payments/{id}/notify(id=${p.id})}">
-                            <div class="fr-grid-row fr-grid-row--gutters">
-                                <div class="fr-col-6"><div class="fr-input-group">
-                                    <label class="fr-label" for="count">Exemplaires <span class="fr-hint-text">&gt; 1 = doublons</span></label>
-                                    <input class="fr-input" id="count" name="count" type="number" min="1" max="50" value="1"></div></div>
-                                <div class="fr-col-6"><div class="fr-input-group">
-                                    <label class="fr-label" for="delaySeconds">Retard (s)</label>
-                                    <input class="fr-input" id="delaySeconds" name="delaySeconds" type="number" min="0" value="0"></div></div>
-                            </div>
-                            <button class="fr-btn fr-btn--sm" type="submit">Envoyer</button>
-                        </form>
-                    </div>
-                </section>
-
-                <section class="fr-accordion">
-                    <h3 class="fr-accordion__title"><button class="fr-accordion__btn" aria-expanded="false" aria-controls="acc-force">Forcer l'état (cas « impossibles »)</button></h3>
-                    <div class="fr-collapse" id="acc-force">
-                        <p class="fr-text--sm">Aucun contrôle de cohérence : utile pour simuler un virement reçu après expiration
-                            (TIMEOUTED → PAID), une annulation après paiement, etc.</p>
-                        <form method="post" th:action="@{/admin/payments/{id}/force(id=${p.id})}">
-                            <div class="fr-select-group">
-                                <label class="fr-label" for="forceState">Nouvel état</label>
-                                <select class="fr-select" id="forceState" name="state">
-                                    <option th:each="s : ${forceStates}" th:value="${s}" th:text="${s} + ' — ' + ${s.label}"></option>
-                                </select>
-                            </div>
-                            <div class="fr-select-group">
-                                <label class="fr-label" for="forceSub">sub_state</label>
-                                <select class="fr-select" id="forceSub" name="subState">
-                                    <option value="">(aucun)</option>
-                                    <option th:each="d : ${subStates}" th:value="${d.key}" th:text="${d.key} + ' — ' + ${d.value}"></option>
-                                </select>
-                            </div>
-                            <div class="fr-checkbox-group fr-checkbox-group--sm fr-mb-2w">
-                                <input type="checkbox" id="forceNotify" name="notify" value="true" checked>
-                                <label class="fr-label" for="forceNotify">Envoyer la notification</label>
-                            </div>
-                            <button class="fr-btn fr-btn--sm fr-btn--tertiary" type="submit">Forcer</button>
-                        </form>
-                    </div>
-                </section>
+            <div class="fr-p-3w mg-box mg-actions">
+                <th:block th:if="${open}">
+                    <p class="fr-text--sm fr-mb-1w">Le client n'a pas encore agi sur la page de paiement :</p>
+                    <form method="post" th:action="@{/admin/payments/{id}/customer(id=${p.id})}"><input type="hidden" name="action" value="PAY">
+                        <button class="fr-btn fr-btn--sm" type="submit">Payer (carte acceptée)</button></form>
+                    <form method="post" th:action="@{/admin/payments/{id}/customer(id=${p.id})}"><input type="hidden" name="action" value="DECLINE">
+                        <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Carte refusée</button></form>
+                    <form method="post" th:action="@{/admin/payments/{id}/customer(id=${p.id})}"><input type="hidden" name="action" value="CANCEL">
+                        <button class="fr-btn fr-btn--sm fr-btn--tertiary" type="submit">Abandon client</button></form>
+                    <form method="post" th:action="@{/admin/payments/{id}/customer(id=${p.id})}"><input type="hidden" name="action" value="EXPIRE">
+                        <button class="fr-btn fr-btn--sm fr-btn--tertiary" type="submit">Expirer la session</button></form>
+                </th:block>
+                <th:block th:if="${p.capturable}">
+                    <form method="post" th:action="@{/admin/payments/{id}/capture(id=${p.id})}" class="fr-mb-2w">
+                        <div class="fr-input-group fr-mb-1w"><label class="fr-label" for="cap-amount">Capturer (€)
+                            <span class="fr-hint-text" th:text="'Reste autorisé : ' + ${@fmt.money(p.authorizedRemaining, p.currency)}">reste</span></label>
+                            <input class="fr-input" id="cap-amount" name="amount" th:value="${@fmt.money(p.authorizedRemaining, '').trim()}"></div>
+                        <div class="fr-checkbox-group fr-checkbox-group--sm fr-mb-1w"><input type="checkbox" id="cap-final" name="isFinal" value="true">
+                            <label class="fr-label" for="cap-final">isFinal (dernière capture)</label></div>
+                        <button class="fr-btn fr-btn--sm" type="submit">Capturer</button>
+                    </form>
+                </th:block>
+                <form th:if="${p.cancellable}" method="post" th:action="@{/admin/payments/{id}/cancel(id=${p.id})}">
+                    <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Annuler l'autorisation</button></form>
+                <th:block th:if="${p.refundable}">
+                    <form method="post" th:action="@{/admin/payments/{id}/refund(id=${p.id})}" class="fr-mb-2w">
+                        <div class="fr-input-group fr-mb-1w"><label class="fr-label" for="ref-amount">Rembourser (€)
+                            <span class="fr-hint-text" th:text="'Remboursable : ' + ${@fmt.money(p.refundableAmount, p.currency)}">reste</span></label>
+                            <input class="fr-input" id="ref-amount" name="amount" th:value="${@fmt.money(p.refundableAmount, '').trim()}"></div>
+                        <button class="fr-btn fr-btn--sm" type="submit">Rembourser</button>
+                    </form>
+                </th:block>
+                <form method="post" th:action="@{/admin/payments/{id}/settle(id=${p.id})}">
+                    <button class="fr-btn fr-btn--sm fr-btn--tertiary fr-btn--icon-left fr-icon-flashlight-line" type="submit">Finaliser maintenant les opérations en attente</button></form>
+                <form th:if="${p.status}" method="post" th:action="@{/admin/payments/{id}/webhook(id=${p.id})}" class="fr-mt-2w">
+                    <div class="fr-select-group fr-mb-1w"><label class="fr-label" for="wh-mode">Renvoyer un webhook de l'état actuel</label>
+                        <select class="fr-select" id="wh-mode" name="mode">
+                            <option th:each="w : ${webhookModes}" th:value="${w}" th:text="${w.label}" th:selected="${w.name() == 'NORMAL'}">NORMAL</option>
+                        </select></div>
+                    <div class="fr-input-group fr-mb-1w"><label class="fr-label" for="wh-url">Vers l'URL (vide = URL(s) habituelle(s))</label>
+                        <input class="fr-input" id="wh-url" name="url"></div>
+                    <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Envoyer le webhook</button>
+                </form>
             </div>
         </div>
     </div>
 
-    <div class="fr-tabs fr-mt-4w">
-        <ul class="fr-tabs__list" role="tablist" aria-label="Détails du paiement">
-            <li role="presentation"><button id="tab-events" class="fr-tabs__tab fr-icon-time-line fr-tabs__tab--icon-left" tabindex="0" role="tab" aria-selected="true" aria-controls="tab-events-panel">Historique</button></li>
-            <li role="presentation"><button id="tab-notif" class="fr-tabs__tab fr-icon-notification-3-line fr-tabs__tab--icon-left" tabindex="-1" role="tab" aria-selected="false" aria-controls="tab-notif-panel" th:text="'Notifications (' + ${deliveries.size()} + ')'">Notifications</button></li>
-            <li role="presentation"><button id="tab-refunds" class="fr-tabs__tab fr-icon-arrow-go-back-line fr-tabs__tab--icon-left" tabindex="-1" role="tab" aria-selected="false" aria-controls="tab-refunds-panel" th:text="'Remboursements (' + ${refunds.size()} + ')'">Remboursements</button></li>
-            <li role="presentation"><button id="tab-items" class="fr-tabs__tab fr-icon-list-unordered fr-tabs__tab--icon-left" tabindex="-1" role="tab" aria-selected="false" aria-controls="tab-items-panel">Articles</button></li>
-            <li role="presentation"><button id="tab-json" class="fr-tabs__tab fr-icon-code-s-slash-line fr-tabs__tab--icon-left" tabindex="-1" role="tab" aria-selected="false" aria-controls="tab-json-panel">JSON GoPay</button></li>
-        </ul>
-        <div id="tab-events-panel" class="fr-tabs__panel fr-tabs__panel--selected" role="tabpanel" aria-labelledby="tab-events" tabindex="0">
-            <div class="fr-table fr-table--sm fr-table--no-caption">
-                <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
-                    <table>
-                        <caption>Historique</caption>
-                        <thead><tr><th scope="col">Heure</th><th scope="col">Origine</th><th scope="col">Évènement</th></tr></thead>
-                        <tbody>
-                        <tr th:each="e : ${events}">
-                            <td class="mg-nowrap fr-text--sm mg-mono" th:text="${@fmt.time(e.at)}">t</td>
-                            <td><p th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${e.alertClass}" th:text="${e.source.label}">src</p></td>
-                            <td class="fr-text--sm" th:text="${e.message}">msg</td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div></div></div>
-            </div>
-        </div>
-        <div id="tab-notif-panel" class="fr-tabs__panel" role="tabpanel" aria-labelledby="tab-notif" tabindex="0">
-            <p th:if="${deliveries.isEmpty()}">Aucune notification programmée pour ce paiement.</p>
-            <div class="fr-table fr-table--sm fr-table--no-caption" th:unless="${deliveries.isEmpty()}">
-                <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
-                    <table>
-                        <caption>Notifications</caption>
-                        <thead><tr><th scope="col">N°</th><th scope="col">Déclencheur</th><th scope="col">Statut</th><th scope="col">Tentatives</th><th scope="col">Dernier résultat</th><th scope="col">Action</th></tr></thead>
-                        <tbody>
-                        <tr th:each="d : ${deliveries}">
-                            <td class="mg-mono fr-text--sm" th:text="${d.id} + (${d.copyCount > 1} ? ' (' + ${d.copyIndex} + '/' + ${d.copyCount} + ')' : '')">1</td>
-                            <td class="fr-text--sm" th:text="${d.reason}">raison</td>
-                            <td><p th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${d.status.badgeClass}" th:text="${d.status.label}">ok</p>
-                                <span th:if="${d.status.name() == 'RETRYING'}" class="fr-text--xs" th:text="'prochain essai ' + ${@fmt.time(d.nextAttemptAt)}"></span></td>
-                            <td class="fr-text--sm" th:text="${d.attempts} + '/' + ${d.maxAttempts}">1/7</td>
-                            <td class="fr-text--sm"><span th:if="${d.lastHttpStatus}" th:text="'HTTP ' + ${d.lastHttpStatus} + ' en ' + ${d.lastDurationMs} + ' ms'"></span>
-                                <span th:if="${d.lastError}" class="fr-error-text fr-mt-0" th:text="${d.lastError}"></span></td>
-                            <td><form th:if="${d.status.name() == 'RETRYING' or d.status.name() == 'ABANDONED'}" method="post" th:action="@{/admin/notifications/{nid}/retry(nid=${d.id})}">
-                                <input type="hidden" name="back" th:value="'/admin/payments/' + ${p.id}">
-                                <button class="fr-btn fr-btn--sm fr-btn--tertiary" type="submit">Relancer</button></form></td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div></div></div>
-            </div>
-        </div>
-        <div id="tab-refunds-panel" class="fr-tabs__panel" role="tabpanel" aria-labelledby="tab-refunds" tabindex="0">
-            <p th:if="${refunds.isEmpty()}">Aucun remboursement.</p>
-            <div class="fr-table fr-table--sm fr-table--no-caption" th:unless="${refunds.isEmpty()}">
-                <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
-                    <table>
-                        <caption>Remboursements</caption>
-                        <thead><tr><th scope="col">Id</th><th scope="col">Date</th><th scope="col">Montant</th><th scope="col">Résultat</th><th scope="col">Alerte</th></tr></thead>
-                        <tbody>
-                        <tr th:each="r : ${refunds}">
-                            <td class="mg-mono fr-text--sm" th:text="${r.id}">id</td>
-                            <td class="fr-text--sm" th:text="${@fmt.dateTime(r.createdAt)}">d</td>
-                            <td class="fr-text--sm" th:text="${@fmt.money(r.amount, p.currency)}">m</td>
-                            <td><p th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${r.result.badgeClass}" th:text="${r.result}">r</p></td>
-                            <td><p th:if="${r.possibleDuplicate}" class="fr-badge fr-badge--sm fr-badge--warning">Doublon probable</p>
-                                <span class="fr-text--xs" th:text="${r.failureReason}"></span></td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div></div></div>
-            </div>
-        </div>
-        <div id="tab-items-panel" class="fr-tabs__panel" role="tabpanel" aria-labelledby="tab-items" tabindex="0">
-            <p th:if="${items.isEmpty()}">Aucun article transmis.</p>
-            <ul th:unless="${items.isEmpty()}">
-                <li th:each="it : ${items}" th:text="${it.count() ?: 1} + ' × ' + ${it.name()} + ' — ' + ${@fmt.money(it.amount(), p.currency)} + (${it.vatRate()} ? ' (TVA ' + ${it.vatRate()} + ' %)' : '')"></li>
-            </ul>
-        </div>
-        <div id="tab-json-panel" class="fr-tabs__panel" role="tabpanel" aria-labelledby="tab-json" tabindex="0">
-            <p class="fr-text--sm">Réponse exacte de <code th:text="'GET /api/payments/payment/' + ${p.id}"></code> :</p>
-            <pre class="mg-json" th:text="${json}">{}</pre>
-        </div>
+    <h2 class="fr-h5 fr-mt-4w">Opérations</h2>
+    <p th:if="${operations.isEmpty()}">Aucune opération : le client n'a pas encore payé.</p>
+    <div th:unless="${operations.isEmpty()}" class="fr-table fr-table--sm fr-table--no-caption">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption>Opérations</caption>
+                <thead><tr><th>Id</th><th>Type</th><th>Montant</th><th>Statut</th><th>Créée</th><th>Détail</th></tr></thead>
+                <tbody>
+                <tr th:each="o : ${operations}">
+                    <td class="mg-mono" th:text="${o.id}">id</td>
+                    <td th:text="${o.type.label}">type</td>
+                    <td class="mg-nowrap" th:text="${@fmt.money(o.amount, o.currency)}">1 €</td>
+                    <td><p th:replace="~{fragments/layout :: state(${o.status})}"></p> <span class="fr-text--xs" th:text="${o.statusCode}"></span></td>
+                    <td class="mg-nowrap" th:text="${@fmt.time(o.createdAt)}">t</td>
+                    <td class="fr-text--sm">
+                        <span th:if="${o.settleAt}" th:text="'Finalisation prévue ' + ${@fmt.time(o.settleAt)}"></span>
+                        <span th:if="${o.finalCapture}">isFinal</span>
+                        <span th:if="${o.idempotenceKey}" class="mg-mono" th:text="'Idempotence ' + ${o.idempotenceKey}"></span>
+                        <span th:if="${o.possibleDuplicate}" class="fr-badge fr-badge--sm fr-badge--warning">doublon probable</span>
+                        <span th:if="${o.reason}" th:text="${o.reason}"></span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+
+    <h2 class="fr-h5 fr-mt-4w">Webhooks</h2>
+    <p th:if="${webhooks.isEmpty()}">Aucun webhook pour ce paiement.</p>
+    <th:block th:unless="${webhooks.isEmpty()}"><div th:replace="~{admin/webhooks :: deliveryTable(${webhooks})}"></div></th:block>
+
+    <h2 class="fr-h5 fr-mt-4w">Journal</h2>
+    <div class="fr-table fr-table--sm fr-table--no-caption">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption>Journal</caption>
+                <thead><tr><th>Heure</th><th>Source</th><th>Évènement</th></tr></thead>
+                <tbody>
+                <tr th:each="e : ${events}">
+                    <td class="mg-nowrap fr-text--sm mg-mono" th:text="${@fmt.time(e.at)}">t</td>
+                    <td><p th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${e.alertClass}" th:text="${e.source.label}">API</p></td>
+                    <td class="fr-text--sm" th:text="${e.message}">message</td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
     </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>
-<script>
-    (function () {
-        var main = document.getElementById('content');
-        if (main && main.getAttribute('data-autorefresh') === 'true') {
-            setTimeout(function () { window.location.reload(); }, 2500);
-        }
-    })();
-</script>
 </body>
 </html>

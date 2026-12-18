@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Paiement ' + ${p.merchantReference ?: p.hostedCheckoutId})}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: checkoutHeader}"></header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div class="mg-gateway">
+        <div class="fr-p-4w mg-box fr-mb-4w">
+            <p class="fr-text--lg fr-text--bold fr-mb-1w"><span th:text="${merchantName}">Boutique</span>
+                <span class="fr-text--sm fr-text--regular">(PSPID <span class="mg-mono" th:text="${p.merchantId}">BoutiqueLocal1</span>)</span></p>
+            <p class="fr-text--sm fr-mb-1w" th:if="${p.merchantReference}">Commande <strong th:text="${p.merchantReference}">CMD</strong></p>
+            <p class="mg-amount" th:text="${@fmt.money(p.amount, p.currency)}">19,90 EUR</p>
+            <p class="fr-text--sm fr-mb-0">Session <span class="mg-mono" th:text="${p.hostedCheckoutId}">id</span>
+                · <span th:text="${p.authorizationMode == 'SALE'} ? 'vente directe (SALE)' : 'autorisation seule (' + ${p.authorizationMode} + ')'">SALE</span>
+                <span th:if="${p.expiresAt}"> · expire le <span th:text="${@fmt.dateTime(p.expiresAt)}">date</span></span></p>
+        </div>
+
+        <h1 class="fr-h3">Payer par carte</h1>
+        <form method="post" th:action="@{/hostedcheckout/{id}/pay(id=${p.hostedCheckoutId})}" id="payForm">
+            <div class="fr-grid-row fr-grid-row--gutters">
+                <div class="fr-col-12 fr-col-md-6">
+                    <div class="fr-input-group">
+                        <label class="fr-label" for="cardNumber">Numéro de carte
+                            <span class="fr-hint-text">Carte de test : le numéro décide du résultat (voir le tableau)</span></label>
+                        <input class="fr-input" id="cardNumber" name="cardNumber" value="4111 1111 1111 1111" autocomplete="off" inputmode="numeric">
+                    </div>
+                </div>
+                <div class="fr-col-6 fr-col-md-3">
+                    <div class="fr-input-group">
+                        <label class="fr-label" for="expiry">Expiration <span class="fr-hint-text">MM/AA</span></label>
+                        <input class="fr-input" id="expiry" name="expiry" value="12/30" autocomplete="off">
+                    </div>
+                </div>
+                <div class="fr-col-6 fr-col-md-3">
+                    <div class="fr-input-group">
+                        <label class="fr-label" for="cvc">Cryptogramme <span class="fr-hint-text">3 chiffres, non vérifié</span></label>
+                        <input class="fr-input" id="cvc" name="cvc" value="123" autocomplete="off" inputmode="numeric">
+                    </div>
+                </div>
+                <div class="fr-col-12">
+                    <div class="fr-input-group">
+                        <label class="fr-label" for="holder">Titulaire</label>
+                        <input class="fr-input" id="holder" name="holder" th:value="${p.customerName}" autocomplete="off">
+                    </div>
+                </div>
+            </div>
+            <div class="fr-checkbox-group fr-checkbox-group--sm fr-mb-3w">
+                <input type="checkbox" id="closed" name="redirect" value="false">
+                <label class="fr-label" for="closed">Simuler la fermeture du navigateur (pas de retour vers returnUrl)
+                    <span class="fr-hint-text">Seuls les webhooks (ou une lecture GetHostedCheckout) informeront alors votre application.</span></label>
+            </div>
+            <ul class="fr-btns-group fr-btns-group--inline-md fr-btns-group--icon-left">
+                <li><button class="fr-btn fr-icon-check-line" type="submit" th:text="'Payer ' + ${@fmt.money(p.amount, p.currency)}">Payer</button></li>
+            </ul>
+        </form>
+
+        <div class="fr-table fr-table--sm fr-table--no-caption fr-mt-2w">
+            <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+                <table>
+                    <caption>Cartes de test</caption>
+                    <thead><tr><th scope="col">Numéro</th><th scope="col">Réseau</th><th scope="col">Résultat</th></tr></thead>
+                    <tbody><tr th:each="c : ${cards}"><td class="mg-mono" th:text="${c.number()}">4111</td><td th:text="${c.brand()}">Visa</td><td th:text="${c.outcome()}">OK</td></tr></tbody>
+                </table>
+            </div></div></div>
+        </div>
+
+        <hr class="fr-mt-4w">
+        <h2 class="fr-h5">Autres issues à simuler</h2>
+        <ul class="fr-btns-group fr-btns-group--inline-md">
+            <li><form method="post" th:action="@{/hostedcheckout/{id}/decline(id=${p.hostedCheckoutId})}"><button class="fr-btn fr-btn--secondary" type="submit">Refus bancaire (REJECTED)</button></form></li>
+            <li><form method="post" th:action="@{/hostedcheckout/{id}/cancel(id=${p.hostedCheckoutId})}"><button class="fr-btn fr-btn--tertiary" type="submit">Annuler et revenir au site</button></form></li>
+            <li><form method="post" th:action="@{/hostedcheckout/{id}/expire(id=${p.hostedCheckoutId})}"><button class="fr-btn fr-btn--tertiary-no-outline" type="submit">Laisser expirer la session</button></form></li>
+        </ul>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script>
+    // « Fermeture du navigateur » s'applique aussi aux autres boutons.
+    (function () {
+        var cb = document.getElementById('closed');
+        document.querySelectorAll('form').forEach(function (f) {
+            if (f.id === 'payForm') { return; }
+            f.addEventListener('submit', function () {
+                if (cb.checked && !f.querySelector('input[name=redirect]')) {
+                    var i = document.createElement('input');
+                    i.type = 'hidden'; i.name = 'redirect'; i.value = 'false';
+                    f.appendChild(i);
+                }
+            });
+        });
+    })();
+</script>
+</body>
+</html>

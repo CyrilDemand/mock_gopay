@@ -3,206 +3,136 @@
 <head th:replace="~{fragments/layout :: head('Scénarios et pannes')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: skiplinks}"></div>
-<header th:replace="~{fragments/layout :: header('settings')}"></header>
+<header th:replace="~{fragments/layout :: siteHeader('settings')}"></header>
 <main id="content" role="main" class="fr-container fr-my-6w">
     <div th:replace="~{fragments/layout :: flash}"></div>
     <h1>Scénarios &amp; pannes</h1>
     <p>Ces réglages s'appliquent immédiatement, sans redémarrage. Ils sont aussi pilotables par
         <a th:href="@{/swagger-ui.html}">l'API de pilotage</a> (<code>/mock/api/settings</code>, <code>/mock/api/faults</code>)
-        et reviennent aux valeurs de <code>application.yml</code> au redémarrage.</p>
+        et reviennent aux valeurs de <code>application.yml</code> au redémarrage. Un paiement peut aussi choisir son scénario via
+        <code>order.references.merchantParameters</code>, par exemple <code>mock_scenario=AUTO_PAID;mock_webhooks=DUPLICATE</code>.</p>
 
-    <form method="post" th:action="@{/admin/settings}" th:object="${s}">
+    <form method="post" th:action="@{/admin/settings}">
         <div class="fr-grid-row fr-grid-row--gutters">
             <div class="fr-col-12 fr-col-lg-6">
                 <fieldset class="fr-fieldset fr-p-3w mg-box">
-                    <legend class="fr-fieldset__legend fr-h5">Paiements</legend>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-select-group">
-                            <label class="fr-label" for="defaultScenario">Scénario par défaut
-                                <span class="fr-hint-text">Si la requête n'a pas de <code>mock_scenario</code> dans additional_params.</span></label>
-                            <select class="fr-select" id="defaultScenario" name="defaultScenario">
-                                <option th:each="sc : ${scenarios}" th:value="${sc}" th:text="${sc.label} + ' (' + ${sc} + ')'" th:selected="${sc == s.defaultScenario}"></option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="autoDelayMs">Délai des scénarios automatiques (ms)</label>
-                            <input class="fr-input" type="number" min="0" id="autoDelayMs" name="autoDelayMs" th:value="*{autoDelayMs}">
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="paymentTimeoutMinutes">Expiration d'un paiement non finalisé (minutes)
-                                <span class="fr-hint-text">0 = jamais. Le paiement passe alors en TIMEOUTED et une notification part.</span></label>
-                            <input class="fr-input" type="number" min="0" id="paymentTimeoutMinutes" name="paymentTimeoutMinutes" th:value="*{paymentTimeoutMinutes}">
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-checkbox-group">
-                            <input type="checkbox" id="rejectDup" name="rejectDuplicateOrderNumberChecked" value="true" th:checked="*{rejectDuplicateOrderNumber}">
-                            <label class="fr-label" for="rejectDup">Refuser un order_number déjà utilisé (erreur 112)
-                                <span class="fr-hint-text">Désactivé = comportement réel de GoPay : les doublons sont acceptés.</span></label>
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-select-group">
-                            <label class="fr-label" for="refundMode">Résultat des remboursements</label>
-                            <select class="fr-select" id="refundMode" name="refundMode">
-                                <option value="FINISHED" th:selected="${s.refundMode.name() == 'FINISHED'}">FINISHED — effectué immédiatement</option>
-                                <option value="ACCEPTED" th:selected="${s.refundMode.name() == 'ACCEPTED'}">ACCEPTED — accepté, effectué plus tard (asynchrone)</option>
-                                <option value="FAILED" th:selected="${s.refundMode.name() == 'FAILED'}">FAILED — échoue</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="asyncRefundDelayMs">Délai d'un remboursement asynchrone (ms)</label>
-                            <input class="fr-input" type="number" min="0" id="asyncRefundDelayMs" name="asyncRefundDelayMs" th:value="*{asyncRefundDelayMs}">
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="duplicateRefundWindowSeconds">Fenêtre de détection des remboursements en double (s)</label>
-                            <input class="fr-input" type="number" min="0" id="duplicateRefundWindowSeconds" name="duplicateRefundWindowSeconds" th:value="*{duplicateRefundWindowSeconds}">
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-checkbox-group">
-                            <input type="checkbox" id="strictAuth" name="strictAuthChecked" value="true" th:checked="*{strictAuth}">
-                            <label class="fr-label" for="strictAuth">Authentification stricte
-                                <span class="fr-hint-text">Seuls les clients de application.yml obtiennent un jeton.</span></label>
-                        </div>
-                    </div>
+                    <legend class="fr-fieldset__legend fr-h5">API et paiements</legend>
+                    <div class="fr-fieldset__element"><div class="fr-select-group">
+                        <label class="fr-label" for="authMode">Authentification
+                            <span class="fr-hint-text">PERMISSIVE : toute clé acceptée. STRICT : clé connue, signature v1HMAC valide, PSPID autorisé.</span></label>
+                        <select class="fr-select" id="authMode" name="authMode">
+                            <option th:each="x : ${authModes}" th:value="${x}" th:text="${x.label} + ' (' + ${x} + ')'" th:selected="${x == s.authMode}"></option>
+                        </select></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-select-group">
+                        <label class="fr-label" for="defaultScenario">Scénario par défaut
+                            <span class="fr-hint-text">Si merchantParameters ne contient pas <code>mock_scenario</code>.</span></label>
+                        <select class="fr-select" id="defaultScenario" name="defaultScenario">
+                            <option th:each="x : ${scenarios}" th:value="${x}" th:text="${x.label} + ' (' + ${x} + ')'" th:selected="${x == s.defaultScenario}"></option>
+                        </select></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="autoDelayMs">Délai des scénarios automatiques (ms)</label>
+                        <input class="fr-input" type="number" min="0" id="autoDelayMs" name="autoDelayMs" th:value="${s.autoDelayMs}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="sessionTimeoutMinutes">Durée de vie d'une session de paiement (minutes)
+                            <span class="fr-hint-text">Valeur par défaut si la requête ne précise pas hostedCheckoutSpecificInput.sessionTimeout.</span></label>
+                        <input class="fr-input" type="number" min="1" max="1440" id="sessionTimeoutMinutes" name="sessionTimeoutMinutes" th:value="${s.sessionTimeoutMinutes}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-select-group">
+                        <label class="fr-label" for="captureMode">Captures</label>
+                        <select class="fr-select" id="captureMode" name="captureMode">
+                            <option th:each="x : ${captureModes}" th:value="${x}" th:text="${x.label}" th:selected="${x == s.captureMode}"></option>
+                        </select></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="captureDelayMs">Délai CAPTURE_REQUESTED → CAPTURED (ms)</label>
+                        <input class="fr-input" type="number" min="0" id="captureDelayMs" name="captureDelayMs" th:value="${s.captureDelayMs}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-select-group">
+                        <label class="fr-label" for="refundMode">Remboursements</label>
+                        <select class="fr-select" id="refundMode" name="refundMode">
+                            <option th:each="x : ${refundModes}" th:value="${x}" th:text="${x.label}" th:selected="${x == s.refundMode}"></option>
+                        </select></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="refundDelayMs">Délai REFUND_REQUESTED → REFUNDED (ms)</label>
+                        <input class="fr-input" type="number" min="0" id="refundDelayMs" name="refundDelayMs" th:value="${s.refundDelayMs}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="duplicateRefundWindowSeconds">Fenêtre de détection des remboursements en double (s)
+                            <span class="fr-hint-text">Même montant sur le même paiement dans cette fenêtre, sans clé d'idempotence : signalé « doublon probable » (mais accepté, comme Worldline).</span></label>
+                        <input class="fr-input" type="number" min="0" id="duplicateRefundWindowSeconds" name="duplicateRefundWindowSeconds" th:value="${s.duplicateRefundWindowSeconds}"></div></div>
                 </fieldset>
             </div>
             <div class="fr-col-12 fr-col-lg-6">
                 <fieldset class="fr-fieldset fr-p-3w mg-box">
-                    <legend class="fr-fieldset__legend fr-h5">Notifications</legend>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-select-group">
-                            <label class="fr-label" for="defaultNotificationMode">Mode par défaut
-                                <span class="fr-hint-text">Si la requête n'a pas de <code>mock_notification</code>.</span></label>
-                            <select class="fr-select" id="defaultNotificationMode" name="defaultNotificationMode">
-                                <option th:each="m : ${notificationModes}" th:value="${m}" th:text="${m.label} + ' (' + ${m} + ')'" th:selected="${m == s.defaultNotificationMode}"></option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="forcedNotificationUrl">URL de notification forcée
-                                <span class="fr-hint-text">Remplace la notification_url de tous les paiements (ex. votre app envoie son URL de production).</span></label>
-                            <input class="fr-input" type="url" id="forcedNotificationUrl" name="forcedNotificationUrl" th:value="*{forcedNotificationUrl}" placeholder="http://localhost:8080/api/gopay/notification">
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-grid-row fr-grid-row--gutters">
-                            <div class="fr-col-6"><div class="fr-input-group">
-                                <label class="fr-label" for="duplicateCount">Exemplaires (DUPLICATE)</label>
-                                <input class="fr-input" type="number" min="1" max="50" id="duplicateCount" name="duplicateCount" th:value="*{duplicateCount}"></div></div>
-                            <div class="fr-col-6"><div class="fr-input-group">
-                                <label class="fr-label" for="notificationDelayMs">Retard (DELAYED, ms)</label>
-                                <input class="fr-input" type="number" min="0" id="notificationDelayMs" name="notificationDelayMs" th:value="*{notificationDelayMs}"></div></div>
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="retryDelaysText">Délais entre tentatives (secondes, séparés par des virgules)
-                                <span class="fr-hint-text">Le dernier délai est réutilisé au-delà.</span></label>
-                            <input class="fr-input" type="text" id="retryDelaysText" name="retryDelaysText" th:value="*{retryDelaysText}">
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="maxAttempts">Nombre maximal de tentatives</label>
-                            <input class="fr-input" type="number" min="1" max="100" id="maxAttempts" name="maxAttempts" th:value="*{maxAttempts}">
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-checkbox-group">
-                            <input type="checkbox" id="notifyPmc" name="notifyPaymentMethodChosenChecked" value="true" th:checked="*{notifyPaymentMethodChosen}">
-                            <label class="fr-label" for="notifyPmc">Notifier aussi PAYMENT_METHOD_CHOSEN (refus carte, virement en attente)</label>
-                        </div>
-                    </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-grid-row fr-grid-row--gutters">
-                            <div class="fr-col-6"><div class="fr-input-group">
-                                <label class="fr-label" for="echoResponseStatus">Réponse du récepteur de test (HTTP)</label>
-                                <input class="fr-input" type="number" min="100" max="599" id="echoResponseStatus" name="echoResponseStatus" th:value="*{echoResponseStatus}"></div></div>
-                            <div class="fr-col-6"><div class="fr-input-group">
-                                <label class="fr-label" for="echoResponseDelayMs">Latence du récepteur (ms)</label>
-                                <input class="fr-input" type="number" min="0" id="echoResponseDelayMs" name="echoResponseDelayMs" th:value="*{echoResponseDelayMs}"></div></div>
-                        </div>
-                    </div>
+                    <legend class="fr-fieldset__legend fr-h5">Webhooks</legend>
+                    <div class="fr-fieldset__element"><div class="fr-select-group">
+                        <label class="fr-label" for="webhookMode">Mode par défaut
+                            <span class="fr-hint-text">Si merchantParameters ne contient pas <code>mock_webhooks</code>.</span></label>
+                        <select class="fr-select" id="webhookMode" name="webhookMode">
+                            <option th:each="x : ${webhookModes}" th:value="${x}" th:text="${x.label} + ' (' + ${x} + ')'" th:selected="${x == s.webhookMode}"></option>
+                        </select></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="forcedWebhookUrl">URL forcée
+                            <span class="fr-hint-text">Si renseignée, TOUS les webhooks partent ici, quelle que soit la configuration. Récepteur intégré :
+                                <code th:text="${echoUrl}">url</code></span></label>
+                        <input class="fr-input" id="forcedWebhookUrl" name="forcedWebhookUrl" th:value="${s.forcedWebhookUrl}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="duplicateCount">Nombre de copies en mode DUPLICATE</label>
+                        <input class="fr-input" type="number" min="2" id="duplicateCount" name="duplicateCount" th:value="${s.duplicateCount}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="webhookDelayMs">Retard en mode DELAYED (ms)</label>
+                        <input class="fr-input" type="number" min="0" id="webhookDelayMs" name="webhookDelayMs" th:value="${s.webhookDelayMs}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="webhookRetryDelaysSeconds">Délais entre essais (secondes, séparés par des virgules)
+                            <span class="fr-hint-text">Après une réponse non 2xx ou un délai dépassé.</span></label>
+                        <input class="fr-input" id="webhookRetryDelaysSeconds" name="webhookRetryDelaysSeconds" th:value="${#strings.listJoin(s.webhookRetryDelaysSeconds, ',')}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="webhookMaxAttempts">Nombre maximal d'essais</label>
+                        <input class="fr-input" type="number" min="1" id="webhookMaxAttempts" name="webhookMaxAttempts" th:value="${s.webhookMaxAttempts}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="echoResponseStatus">Code HTTP renvoyé par le récepteur intégré
+                            <span class="fr-hint-text">Mettez 500 pour voir les nouveaux essais.</span></label>
+                        <input class="fr-input" type="number" min="200" max="599" id="echoResponseStatus" name="echoResponseStatus" th:value="${s.echoResponseStatus}"></div></div>
+                    <div class="fr-fieldset__element"><div class="fr-input-group">
+                        <label class="fr-label" for="echoResponseDelayMs">Latence du récepteur intégré (ms)</label>
+                        <input class="fr-input" type="number" min="0" id="echoResponseDelayMs" name="echoResponseDelayMs" th:value="${s.echoResponseDelayMs}"></div></div>
                 </fieldset>
             </div>
         </div>
-        <ul class="fr-btns-group fr-btns-group--inline-md fr-mt-2w">
-            <li><button class="fr-btn" type="submit">Enregistrer</button></li>
-        </ul>
+        <div class="fr-btns-group fr-btns-group--inline fr-mt-2w">
+            <button class="fr-btn" type="submit">Enregistrer</button>
+        </div>
     </form>
     <form method="post" th:action="@{/admin/settings/reset}">
         <button class="fr-btn fr-btn--tertiary fr-btn--sm" type="submit">Revenir aux valeurs de application.yml</button>
     </form>
 
-    <h2 id="pannes" class="fr-mt-6w">Pannes et latence de l'API GoPay</h2>
-    <p>La latence est ajoutée <strong>après</strong> l'exécution : avec un timeout client plus court, l'opération est faite
-        mais votre application croit qu'elle a échoué. <code>ERROR_AFTER</code> produit le même piège de façon déterministe.
-        « Appels concernés » : nombre de prochains appels en erreur, <code>-1</code> = tous.</p>
-    <div class="fr-table fr-table--sm">
+    <h2 class="fr-mt-6w" id="pannes">Pannes simulées</h2>
+    <p>Pour tester la robustesse de votre application : une opération peut répondre en erreur 5xx <em>avant</em> d'être exécutée
+        (rien n'est fait) ou <em>après</em> (l'opération est faite mais votre application croit qu'elle a échoué : le cas qui
+        produit des doublons si vous réessayez sans <code>X-GCS-Idempotence-Key</code>).</p>
+    <div class="fr-table fr-table--sm fr-table--no-caption">
         <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
             <table>
-                <caption>Pannes par opération</caption>
-                <thead><tr><th scope="col">Opération</th><th scope="col">Panne</th><th scope="col">Latence (ms)</th><th scope="col">Appels concernés</th><th scope="col">HTTP</th><th scope="col"></th></tr></thead>
+                <caption>Pannes</caption>
+                <thead><tr><th>Opération</th><th>Panne</th><th>Code HTTP</th><th>Appels concernés</th><th>Latence (ms)</th><th></th></tr></thead>
                 <tbody>
-                <tr th:each="op : ${operations}" th:with="f=${faults[op.name()]}">
-                    <td><strong th:text="${op.label}">op</strong><br><code class="fr-text--xs" th:text="${op.endpoint}">ep</code>
-                        <p th:if="${f.active}" class="fr-badge fr-badge--sm fr-badge--warning">Active</p></td>
-                    <td colspan="5">
-                        <form method="post" th:action="@{/admin/settings/faults}" class="fr-grid-row fr-grid-row--gutters fr-grid-row--middle">
-                            <input type="hidden" name="operation" th:value="${op}">
-                            <div class="fr-col-12 fr-col-md-4">
-                                <select class="fr-select" name="mode" th:attr="aria-label='Panne ' + ${op.label}">
-                                    <option th:each="m : ${faultModes}" th:value="${m}" th:text="${m.label}" th:selected="${m == f.mode}"></option>
-                                </select>
-                            </div>
-                            <div class="fr-col-4 fr-col-md-2"><input class="fr-input" type="number" min="0" name="latencyMs" th:value="${f.latencyMs}" th:attr="aria-label='Latence ' + ${op.label}"></div>
-                            <div class="fr-col-4 fr-col-md-2"><input class="fr-input" type="number" min="-1" name="remaining" th:value="${f.remaining}" th:attr="aria-label='Appels concernés ' + ${op.label}"></div>
-                            <div class="fr-col-4 fr-col-md-2"><input class="fr-input" type="number" min="400" max="599" name="httpStatus" th:value="${f.httpStatus}" th:attr="aria-label='Code HTTP ' + ${op.label}"></div>
-                            <div class="fr-col-12 fr-col-md-2"><button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Appliquer</button></div>
-                        </form>
-                    </td>
+                <tr th:each="f : ${faults}">
+                    <td><input type="hidden" name="operation" th:value="${f.key}" th:attr="form='fault-' + ${f.key}">
+                        <strong th:text="${f.key.label}">op</strong>
+                        <span th:if="${f.value.active}" class="fr-badge fr-badge--sm fr-badge--warning">active</span></td>
+                    <td><select class="fr-select" name="mode" th:attr="form='fault-' + ${f.key},aria-label='Panne ' + ${f.key}">
+                        <option th:each="x : ${faultModes}" th:value="${x}" th:text="${x.label}" th:selected="${x == f.value.mode}"></option></select></td>
+                    <td><input class="fr-input" type="number" min="400" max="599" name="httpStatus" th:value="${f.value.httpStatus}" th:attr="form='fault-' + ${f.key},aria-label='Code HTTP ' + ${f.key}"></td>
+                    <td><input class="fr-input" type="number" min="-1" name="remaining" th:value="${f.value.remaining}" th:attr="form='fault-' + ${f.key},aria-label='Appels ' + ${f.key}">
+                        <span class="fr-hint-text">-1 = tous</span></td>
+                    <td><input class="fr-input" type="number" min="0" name="latencyMs" th:value="${f.value.latencyMs}" th:attr="form='fault-' + ${f.key},aria-label='Latence ' + ${f.key}"></td>
+                    <td><form method="post" th:action="@{/admin/faults}" th:id="'fault-' + ${f.key}">
+                        <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Appliquer</button></form></td>
                 </tr>
                 </tbody>
             </table>
         </div></div></div>
     </div>
-    <form method="post" th:action="@{/admin/settings/faults/reset}">
-        <button class="fr-btn fr-btn--secondary fr-btn--sm" type="submit">Supprimer toutes les pannes</button>
+    <form method="post" th:action="@{/admin/faults/reset}">
+        <button class="fr-btn fr-btn--tertiary fr-btn--sm" type="submit">Supprimer toutes les pannes</button>
     </form>
-
-    <h2 id="outils" class="fr-mt-6w">Outils</h2>
-    <div class="fr-grid-row fr-grid-row--gutters">
-        <div class="fr-col-12 fr-col-md-6">
-            <div class="fr-p-3w mg-box">
-                <h3 class="fr-h6">Révoquer les jetons OAuth2</h3>
-                <p class="fr-text--sm">Jetons actifs : <strong th:text="${activeTokens}">0</strong>. Votre application doit
-                    redemander un jeton sur une 403 (c'est aussi ce qui arrive après un redémarrage du mock).</p>
-                <form method="post" th:action="@{/admin/settings/tokens/revoke}">
-                    <button class="fr-btn fr-btn--sm fr-btn--secondary" type="submit">Révoquer tous les jetons</button>
-                </form>
-            </div>
-        </div>
-        <div class="fr-col-12 fr-col-md-6">
-            <div class="fr-p-3w mg-box">
-                <h3 class="fr-h6">Effacer toutes les données</h3>
-                <p class="fr-text--sm">Paiements, remboursements, notifications et historique. Les paramètres sont conservés.</p>
-                <form method="post" th:action="@{/admin/settings/data/reset}" onsubmit="return confirm('Effacer toutes les données du mock ?');">
-                    <button class="fr-btn fr-btn--sm fr-btn--tertiary fr-icon-delete-line fr-btn--icon-left" type="submit">Tout effacer</button>
-                </form>
-            </div>
-        </div>
-    </div>
 </main>
 <footer th:replace="~{fragments/layout :: footer}"></footer>
 <th:block th:replace="~{fragments/layout :: scripts}"></th:block>

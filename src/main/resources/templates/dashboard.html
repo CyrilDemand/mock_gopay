@@ -3,163 +3,101 @@
 <head th:replace="~{fragments/layout :: head('Tableau de bord')}"></head>
 <body>
 <div th:replace="~{fragments/layout :: skiplinks}"></div>
-<header th:replace="~{fragments/layout :: header('dashboard')}"></header>
+<header th:replace="~{fragments/layout :: siteHeader('dashboard')}"></header>
 <div th:replace="~{fragments/layout :: notice}"></div>
 <main id="content" role="main" class="fr-container fr-my-6w">
     <div th:replace="~{fragments/layout :: flash}"></div>
     <h1>Tableau de bord</h1>
-    <p class="fr-text--lead">Le mock écoute sur <code th:text="${baseUrl}">http://localhost:8089</code>.
-        Configurez votre client GoPay avec l'URL de base <code th:text="${baseUrl} + '/api'">/api</code>.</p>
+    <p class="fr-text--lead">Votre application appelle ce mock exactement comme l'API Worldline Direct :
+        changez seulement l'endpoint du SDK en <code th:text="${base}">http://localhost:8089</code>.</p>
 
     <div class="fr-grid-row fr-grid-row--gutters fr-mb-4w">
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat"><p class="mg-stat__value" th:text="${total}">0</p><p class="mg-stat__label">Paiements</p></div></div>
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat mg-stat--success"><p class="mg-stat__value" th:text="${paidCount}">0</p><p class="mg-stat__label">Payés</p></div></div>
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${duplicateOrders > 0} ? 'mg-stat--warning'"><p class="mg-stat__value" th:text="${duplicateOrders}">0</p><p class="mg-stat__label">order_number en doublon</p></div></div>
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${duplicateRefunds > 0} ? 'mg-stat--warning'"><p class="mg-stat__value" th:text="${duplicateRefunds}">0</p><p class="mg-stat__label">Remboursements en doublon probable</p></div></div>
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat mg-stat--success"><p class="mg-stat__value" th:text="${delivered}">0</p><p class="mg-stat__label">Notifications délivrées</p></div></div>
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${retrying > 0} ? 'mg-stat--warning'"><p class="mg-stat__value" th:text="${retrying}">0</p><p class="mg-stat__label">Notifications en attente / rejeu</p></div></div>
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat" th:classappend="${abandoned > 0} ? 'mg-stat--error'"><p class="mg-stat__value" th:text="${abandoned}">0</p><p class="mg-stat__label">Notifications abandonnées</p></div></div>
-        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat"><p class="mg-stat__value" th:text="${skipped}">0</p><p class="mg-stat__label">Notifications volontairement perdues</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat"><p class="mg-stat__value" th:text="${paymentCount}">0</p><p class="mg-stat__label">Sessions / paiements</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat mg-stat--success"><p class="mg-stat__value" th:text="${deliveredWebhooks}">0</p><p class="mg-stat__label">Webhooks délivrés</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat mg-stat--warning"><p class="mg-stat__value" th:text="${pendingWebhooks}">0</p><p class="mg-stat__label">Webhooks en attente</p></div></div>
+        <div class="fr-col-6 fr-col-md-3"><div class="mg-stat mg-stat--error"><p class="mg-stat__value" th:text="${abandonedWebhooks}">0</p><p class="mg-stat__label">Webhooks abandonnés</p></div></div>
+    </div>
+
+    <div th:if="${activeFaults > 0}" class="fr-alert fr-alert--warning fr-alert--sm fr-mb-3w">
+        <p><strong th:text="${activeFaults}">1</strong> panne(s) simulée(s) active(s) : certaines opérations répondront en erreur.
+            <a th:href="@{/admin/settings#pannes}">Voir les pannes</a></p>
+    </div>
+    <div th:if="${s.forcedWebhookUrl != null and !s.forcedWebhookUrl.isBlank()}" class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w">
+        <p>Tous les webhooks partent vers l'URL forcée <code th:text="${s.forcedWebhookUrl}">url</code>.</p>
     </div>
 
     <div class="fr-grid-row fr-grid-row--gutters">
-        <div class="fr-col-12 fr-col-lg-7">
-            <h2 class="fr-h4">Derniers paiements</h2>
-            <div class="fr-table fr-table--sm fr-table--no-caption">
-                <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
-                    <table>
-                        <caption>Derniers paiements</caption>
-                        <thead><tr><th scope="col">Id</th><th scope="col">Boutique</th><th scope="col">Commande</th><th scope="col">Montant</th><th scope="col">État</th></tr></thead>
-                        <tbody>
-                        <tr th:if="${recentPayments.isEmpty()}"><td colspan="5">Aucun paiement pour l'instant.</td></tr>
-                        <tr th:each="p : ${recentPayments}">
-                            <td><a class="fr-link fr-text--sm mg-mono" th:href="@{/admin/payments/{id}(id=${p.id})}" th:text="${p.id}">id</a></td>
-                            <td class="fr-text--sm" th:text="${@shopService.label(p.goid)}">boutique</td>
-                            <td class="fr-text--sm" th:text="${p.orderNumber}">cmd</td>
-                            <td class="mg-nowrap fr-text--sm" th:text="${@fmt.money(p.amount, p.currency)}">0</td>
-                            <td><p th:replace="~{fragments/layout :: state(${p.state})}"></p></td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div></div></div>
-            </div>
-            <h2 class="fr-h4">Dernières notifications</h2>
-            <div class="fr-table fr-table--sm fr-table--no-caption">
-                <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
-                    <table>
-                        <caption>Dernières notifications</caption>
-                        <thead><tr><th scope="col">Paiement</th><th scope="col">État notifié</th><th scope="col">Statut</th><th scope="col">Tentatives</th></tr></thead>
-                        <tbody>
-                        <tr th:if="${recentDeliveries.isEmpty()}"><td colspan="4">Aucune notification pour l'instant.</td></tr>
-                        <tr th:each="d : ${recentDeliveries}">
-                            <td><a class="fr-link fr-text--sm mg-mono" th:href="@{/admin/payments/{id}(id=${d.paymentId})}" th:text="${d.paymentId}">id</a></td>
-                            <td class="fr-text--sm" th:text="${d.stateAtTrigger}">PAID</td>
-                            <td><p th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${d.status.badgeClass}" th:text="${d.status.label}">ok</p></td>
-                            <td class="fr-text--sm" th:text="${d.attempts} + '/' + ${d.maxAttempts}">1/7</td>
-                        </tr>
-                        </tbody>
-                    </table>
-                </div></div></div>
-            </div>
-            <p><a class="fr-link fr-icon-arrow-right-line fr-link--icon-right" th:href="@{/admin/notifications}">Journal complet des notifications</a></p>
-        </div>
-
         <div class="fr-col-12 fr-col-lg-5">
-            <h2 class="fr-h4">Créer un paiement de test</h2>
-            <form th:action="@{/admin/quick-payment}" method="post" class="fr-p-3w mg-box">
-                <div class="fr-grid-row fr-grid-row--gutters">
-                    <div class="fr-col-7">
-                        <div class="fr-input-group">
-                            <label class="fr-label" for="amount">Montant</label>
-                            <input class="fr-input" type="text" inputmode="decimal" id="amount" name="amount" value="19,90" required>
-                        </div>
+            <div class="fr-p-3w mg-box">
+                <h2 class="fr-h5">Créer un paiement de test</h2>
+                <p class="fr-text--sm">Crée un hosted checkout comme le ferait votre application, puis ouvre la page de paiement.
+                    Le retour se fait sur une page de démonstration du mock.</p>
+                <form method="post" th:action="@{/admin/quick-payment}">
+                    <div class="fr-select-group">
+                        <label class="fr-label" for="qp-merchant">PSPID</label>
+                        <select class="fr-select" id="qp-merchant" name="merchantId">
+                            <option th:each="m : ${merchants}" th:value="${m.pspid}" th:text="${m.pspid}">BoutiqueLocal1</option>
+                        </select>
                     </div>
-                    <div class="fr-col-5">
-                        <div class="fr-select-group">
-                            <label class="fr-label" for="currency">Devise</label>
-                            <select class="fr-select" id="currency" name="currency">
-                                <option value="EUR" selected>EUR</option><option value="CZK">CZK</option><option value="PLN">PLN</option>
-                                <option value="HUF">HUF</option><option value="GBP">GBP</option><option value="USD">USD</option>
-                            </select>
-                        </div>
+                    <div class="fr-grid-row fr-grid-row--gutters">
+                        <div class="fr-col-6"><div class="fr-input-group">
+                            <label class="fr-label" for="qp-amount">Montant (€)</label>
+                            <input class="fr-input" id="qp-amount" name="amount" value="34,90" required>
+                        </div></div>
+                        <div class="fr-col-6"><div class="fr-input-group">
+                            <label class="fr-label" for="qp-ref">merchantReference</label>
+                            <input class="fr-input" id="qp-ref" name="merchantReference" placeholder="générée">
+                        </div></div>
                     </div>
-                </div>
-                <div class="fr-select-group fr-mt-3w">
-                    <label class="fr-label" for="goid">Boutique (GoID)</label>
-                    <select class="fr-select" id="goid" name="goid">
-                        <option th:each="s : ${shops}" th:value="${s.goid}" th:text="${s.name} + ' — ' + ${s.goid}">shop</option>
-                    </select>
-                </div>
-                <div class="fr-input-group">
-                    <label class="fr-label" for="orderNumber">Numéro de commande (order_number)
-                        <span class="fr-hint-text">Réutilisez-le pour créer un doublon.</span></label>
-                    <input class="fr-input" type="text" id="orderNumber" name="orderNumber" th:value="${defaultOrderNumber}" required>
-                </div>
-                <div class="fr-input-group">
-                    <label class="fr-label" for="description">Description</label>
-                    <input class="fr-input" type="text" id="description" name="description" value="Adhésion annuelle">
-                </div>
-                <div class="fr-select-group">
-                    <label class="fr-label" for="scenario">Scénario</label>
-                    <select class="fr-select" id="scenario" name="scenario">
-                        <option th:each="s : ${scenarios}" th:value="${s}" th:text="${s.label} + ' — ' + ${s}" th:selected="${s == settings.defaultScenario}">s</option>
-                    </select>
-                </div>
-                <div class="fr-select-group">
-                    <label class="fr-label" for="notificationMode">Notifications</label>
-                    <select class="fr-select" id="notificationMode" name="notificationMode">
-                        <option th:each="m : ${notificationModes}" th:value="${m}" th:text="${m.label} + ' — ' + ${m}" th:selected="${m == settings.defaultNotificationMode}">m</option>
-                    </select>
-                </div>
-                <div class="fr-input-group">
-                    <label class="fr-label" for="notificationUrl">notification_url
-                        <span class="fr-hint-text">Par défaut : le récepteur de test intégré. Mettez l'URL de votre application.</span></label>
-                    <input class="fr-input" type="url" id="notificationUrl" name="notificationUrl" th:value="${baseUrl} + '/mock/echo/notify'">
-                </div>
-                <div class="fr-input-group">
-                    <label class="fr-label" for="returnUrl">return_url
-                        <span class="fr-hint-text">Par défaut : une page de retour de démonstration.</span></label>
-                    <input class="fr-input" type="url" id="returnUrl" name="returnUrl" th:value="${baseUrl} + '/mock/return'">
-                </div>
-                <fieldset class="fr-fieldset">
-                    <div class="fr-fieldset__element">
-                        <div class="fr-checkbox-group fr-checkbox-group--sm">
-                            <input type="checkbox" id="preauthorization" name="preauthorization" value="true">
-                            <label class="fr-label" for="preauthorization">Préautorisation (AUTHORIZED puis capture)</label>
-                        </div>
+                    <div class="fr-select-group">
+                        <label class="fr-label" for="qp-auth">authorizationMode</label>
+                        <select class="fr-select" id="qp-auth" name="authorizationMode">
+                            <option value="SALE">SALE — capture immédiate</option>
+                            <option value="FINAL_AUTHORIZATION">FINAL_AUTHORIZATION — capture ensuite</option>
+                            <option value="PRE_AUTHORIZATION">PRE_AUTHORIZATION</option>
+                        </select>
                     </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-checkbox-group fr-checkbox-group--sm">
-                            <input type="checkbox" id="recurrence" name="recurrence" value="true">
-                            <label class="fr-label" for="recurrence">Récurrence à la demande (ON_DEMAND)</label>
-                        </div>
+                    <div class="fr-select-group">
+                        <label class="fr-label" for="qp-scenario">Scénario</label>
+                        <select class="fr-select" id="qp-scenario" name="scenario">
+                            <option th:each="sc : ${scenarios}" th:value="${sc}" th:text="${sc.label}" th:selected="${sc == s.defaultScenario}">MANUAL</option>
+                        </select>
                     </div>
-                    <div class="fr-fieldset__element">
-                        <div class="fr-checkbox-group fr-checkbox-group--sm">
-                            <input type="checkbox" id="openGateway" name="openGateway" value="true" checked>
-                            <label class="fr-label" for="openGateway">Ouvrir la passerelle de paiement après création</label>
-                        </div>
+                    <div class="fr-select-group">
+                        <label class="fr-label" for="qp-wh">Webhooks</label>
+                        <select class="fr-select" id="qp-wh" name="webhookMode">
+                            <option th:each="w : ${webhookModes}" th:value="${w}" th:text="${w.label}" th:selected="${w == s.webhookMode}">NORMAL</option>
+                        </select>
                     </div>
-                </fieldset>
-                <button class="fr-btn fr-btn--icon-left fr-icon-add-line" type="submit">Créer le paiement</button>
-            </form>
-
-            <div class="fr-callout fr-mt-4w">
-                <h3 class="fr-callout__title fr-h6">Connexion de votre application</h3>
-                <ul class="fr-callout__text fr-text--sm">
-                    <li>URL de base : <code th:text="${baseUrl} + '/api'">/api</code></li>
-                    <li th:if="${shops.isEmpty()}">Aucune boutique : ajoutez-en une dans la page Boutiques.</li>
-                    <li th:each="s : ${shops}"><strong th:text="${s.name}">Boutique</strong> — GoID <code th:text="${s.goid}">goid</code>,
-                        client_id <code th:text="${s.clientId}">id</code>, secret <code th:text="${s.clientSecret}">secret</code></li>
-                    <li>Jetons actifs : <span th:text="${activeTokens}">0</span></li>
-                    <li>Scénario par défaut : <code th:text="${settings.defaultScenario}">MANUAL</code></li>
-                    <li th:if="${!#strings.isEmpty(settings.forcedNotificationUrl)}">URL de notification forcée : <code th:text="${settings.forcedNotificationUrl}">url</code></li>
-                </ul>
-                <ul class="fr-btns-group fr-btns-group--sm fr-btns-group--inline-sm">
-                    <li><a class="fr-btn fr-btn--secondary fr-btn--sm" th:href="@{/admin/shops}">Gérer les boutiques</a></li>
-                    <li><a class="fr-btn fr-btn--secondary fr-btn--sm" th:href="@{/docs/integration-spring-boot}">Guide d'intégration Spring Boot</a></li>
-                </ul>
+                    <div class="fr-input-group">
+                        <label class="fr-label" for="qp-url">URL de webhook (feedbacks.webhooksUrls)
+                            <span class="fr-hint-text">Vide = URL du groupe ou du PSPID. Le récepteur de test du mock est proposé.</span></label>
+                        <input class="fr-input" id="qp-url" name="webhookUrl" th:value="${echoUrl}">
+                    </div>
+                    <button class="fr-btn fr-btn--icon-left fr-icon-bank-card-line" type="submit">Créer et ouvrir la page de paiement</button>
+                </form>
             </div>
+        </div>
+        <div class="fr-col-12 fr-col-lg-7">
+            <h2 class="fr-h5">Dernières sessions</h2>
+            <p th:if="${recent.isEmpty()}">Aucun paiement pour l'instant. Appelez <code>POST /v2/{merchantId}/hostedcheckouts</code>
+                ou utilisez le formulaire.</p>
+            <th:block th:unless="${recent.isEmpty()}"><div th:replace="~{admin/payments :: paymentTable(${recent})}"></div></th:block>
+            <p><a class="fr-link fr-icon-arrow-right-line fr-link--icon-right" th:href="@{/admin/payments}">Tous les paiements</a></p>
+
+            <h2 class="fr-h5 fr-mt-4w">Pour démarrer</h2>
+            <ol>
+                <li>Endpoint du SDK : <code th:text="${base}">http://localhost:8089</code>, PSPID : <code>BoutiqueLocal1</code>.</li>
+                <li>Clé API : en mode <strong th:text="${s.authMode}">PERMISSIVE</strong>
+                    <th:block th:if="${s.authMode.name() == 'PERMISSIVE'}">n'importe quelle clé est acceptée</th:block>
+                    <th:block th:unless="${s.authMode.name() == 'PERMISSIVE'}">seules les clés déclarées sont acceptées</th:block>
+                    (voir <a th:href="@{/admin/merchants}">Marchands</a>).</li>
+                <li>Clé de webhook de votre application : celle du groupe ou du PSPID (par défaut <code>MOCK-WEBHOOK-KEY</code>).</li>
+                <li><a th:href="@{/docs/demarrage}">Lire le guide de démarrage</a>.</li>
+            </ol>
+            <form method="post" th:action="@{/admin/data/clear}" class="fr-mt-3w" data-confirm="Effacer tous les paiements et webhooks ?">
+                <button class="fr-btn fr-btn--tertiary fr-btn--sm fr-btn--icon-left fr-icon-delete-line" type="submit">Effacer les données de test</button>
+            </form>
         </div>
     </div>
 </main>

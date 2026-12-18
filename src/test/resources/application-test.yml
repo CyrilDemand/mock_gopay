@@ -1,31 +1,39 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:mockgopay-test;DB_CLOSE_DELAY=-1
+    url: jdbc:h2:mem:mockworldline-test;DB_CLOSE_DELAY=-1
 logging:
   level:
-    fr.mockgopay: WARN
+    fr.mockworldline: WARN
 mock:
+  auth:
+    mode: PERMISSIVE
+  groups:
+    - id: groupe-local
+      name: "Groupe local"
+      api-key-id: "MOCK-API-KEY"
+      api-secret: "mock-api-secret"
+      webhook-key-id: "MOCK-WEBHOOK-KEY"
+      webhook-secret: "mock-webhook-secret"
+  merchants:
+    - pspid: BoutiqueLocal1
+      name: "Boutique locale 1"
+      group: groupe-local
+    - pspid: BoutiqueLocal2
+      name: "Boutique locale 2"
+      group: groupe-local
+    - pspid: BoutiqueSeule
+      name: "Boutique hors groupe"
+      api-key-id: "SEULE-API-KEY"
+      api-secret: "seule-api-secret"
+      webhook-key-id: "SEULE-WEBHOOK-KEY"
+      webhook-secret: "seule-webhook-secret"
   payment:
     auto-delay: 300ms
-    async-refund-delay: 300ms
-  notifications:
+    capture-delay: 300ms
+    refund-delay: 300ms
+  webhooks:
     retry-delays: 1s
     max-attempts: 3
     delay: 1s
     connect-timeout: 1s
     read-timeout: 2s
-  shops:
-    - name: "Boutique principale"
-      goid: 8123456789
-      client-id: "1234567890"
-      client-secret: "mock-secret"
-    - name: "Boutique B"
-      goid: 8222222222
-      client-id: "2222222222"
-      client-secret: "secret-b"
-  auth:
-    # ancienne syntaxe (un client et ses GoID) : toujours acceptée
-    clients:
-      - client-id: "3333333333"
-        client-secret: "secret-c"
-        goids: [8333333333]

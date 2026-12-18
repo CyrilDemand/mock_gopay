@@ -1,166 +1,82 @@
 # Doublons et pièges
 
-Les cas ci-dessous sont ceux qui posent problème en production. Pour chacun : ce qui se passe, la parade côté
-application, et comment le reproduire avec le mock.
+Les paiements en ligne sont pleins de cas « qui n'arrivent jamais » en développement et toujours en production.
+Le mock permet de les provoquer.
 
-> Règle d'or : **l'API GoPay (`GET /payment/{id}`) est la seule source de vérité.** Une notification, un retour
-> navigateur ou une réponse en erreur ne sont que des signaux pour aller relire l'état.
+## 1. Le même webhook reçu plusieurs fois
 
-## 1. Double création de paiement après un timeout
+Worldline garantit « au moins une » livraison, pas « exactement une ». Un nouvel essai après un timeout de votre côté, et
+vous recevez deux fois le même évènement.
 
-**Ce qui se passe.** Votre appel `POST /payment` expire (ou reçoit une 5xx) alors que GoPay a bien créé le
-paiement. Votre code réessaie : un second paiement est créé. GoPay **n'a pas de clé d'idempotence** et **accepte
-deux paiements avec le même `order_number`**. Si le payeur paie les deux (deux onglets, retour arrière…), il est
-débité deux fois.
+**À faire** : dédupliquer sur `event.id`, ou mieux, rendre le traitement idempotent (passer à « payé » une commande déjà
+payée ne fait rien).
 
-**Parade.**
-* Créez votre ligne « paiement » locale **avant** l'appel, avec un statut `CREATION_EN_COURS`.
-* Ne rejouez **pas** automatiquement une création en échec réseau ; ou bien, avant de rejouer, cherchez si un
-  paiement existe déjà (le mock et votre base gardent l'`order_number`).
-* Utilisez un `order_number` unique par **tentative** (`CMD-123-1`, `CMD-123-2`) et gardez le lien commande ↔
-  tentatives : vous pourrez annuler/rembourser les tentatives orphelines.
-* Si une commande a déjà un paiement `PAID`, refusez d'en créer un autre et remboursez tout paiement
-  supplémentaire qui passerait `PAID`.
+**Tester** : `mock_webhooks=DUPLICATE`, ou répondre 500 puis 200.
 
-**Reproduire.**
-* Pannes > `CREATE_PAYMENT` > `ERROR_AFTER`, 1 appel ; ou latence de 15 s avec un timeout client de 10 s ;
-* ou créez deux fois le même `order_number` depuis le tableau de bord.
-* Le mock affiche le badge **Doublon**, un avertissement dans l'historique, et le filtre « Doublons seulement ».
-* `mock.payment.reject-duplicate-order-number: true` vous montre ce que donnerait un contrôle d'unicité
-  (erreur 112), mais **GoPay ne le fait pas** : ne comptez pas dessus.
+## 2. Les webhooks dans le désordre
 
-## 2. Notifications en double ou simultanées
+`payment.captured` peut arriver avant `payment.capture_requested`. Si vous appliquez bêtement le dernier statut reçu,
+la commande « recule ».
 
-**Ce qui se passe.** La même notification arrive plusieurs fois : rejeu après un timeout de votre endpoint, une
-notification par changement d'état, notification + retour navigateur en même temps. Deux threads traitent le
-même paiement en parallèle : double envoi d'e-mail, double activation de droits, double écriture comptable.
+**À faire** : ne jamais revenir à un état moins avancé, ou relire l'état courant avec `GetPayment` à chaque webhook.
 
-**Parade.**
-* Traitement **idempotent** : relire l'état, comparer à l'état local, n'agir que sur une **transition**
-  (`EN_ATTENTE → PAYE`) et l'enregistrer dans la même transaction que l'effet métier.
-* Verrou ou concurrence optimiste sur la ligne paiement (`@Version`, `SELECT ... FOR UPDATE`), ou contrainte
-  d'unicité sur `(paiement_id, etat)` dans une table d'évènements traités.
-* Effets externes (e-mail…) via une table « outbox » alimentée dans la transaction.
+**Tester** : `mock_webhooks=OUT_OF_ORDER`.
 
-**Reproduire.** `mock_notification = DUPLICATE` (3 envois simultanés), ou « Envoyer une notification » ×10
-depuis la fiche du paiement.
+## 3. Le webhook qui n'arrive jamais
 
-## 3. Notification perdue
+Réseau, déploiement, URL mal configurée : un webhook peut être perdu.
 
-**Ce qui se passe.** Votre application était arrêtée, répondait 500, ou était derrière une authentification qui
-renvoie une 302. Après le dernier rejeu, plus rien n'arrive. Le paiement est `PAID` chez GoPay et `EN_ATTENTE`
-chez vous.
+**À faire** : au retour du client (`returnUrl`), appeler `GetHostedCheckout` ; et une tâche planifiée qui relit les
+paiements restés « en attente ».
 
-**Parade.**
-* Un **batch de réconciliation** relit régulièrement l'état des paiements non finalisés de plus de N minutes.
-* Le retour navigateur (`return_url`) relit aussi l'état : il rattrape la plupart des cas… sauf si le payeur
-  ferme son navigateur.
-* Endpoint de notification **exclu** de l'authentification Spring Security et du CSRF, réponse 200 rapide.
+**Tester** : `mock_webhooks=NONE`, ou `mock_webhooks=DELAYED` pour un client qui revient avant le webhook.
 
-**Reproduire.** `mock_notification = NONE` ; ou réglez le récepteur de test sur 500 ; ou arrêtez votre
-application pendant un paiement et observez les rejeux puis l'abandon dans le journal ; ou cochez « Simuler la
-fermeture du navigateur » sur la passerelle.
+## 4. Le client revient sans payer… ou paie sans revenir
 
-## 4. Course entre retour navigateur et notification
+Le retour sur `returnUrl` ne prouve rien : le client peut fermer l'onglet après avoir payé (case « fermer le navigateur »
+de la page de paiement simulée), ou revenir après un refus.
 
-**Ce qui se passe.** Le payeur revient sur `return_url` pendant que la notification est traitée (ou avant
-qu'elle arrive). Votre page de retour affiche « paiement en attente » alors qu'il est payé, ou les deux traitements
-appliquent l'effet métier.
+**À faire** : vérifier `RETURNMAC`, puis l'état avec `GetHostedCheckout`. La vérité vient de Worldline, pas du navigateur.
 
-**Parade.** La page de retour relit l'état chez GoPay et passe par **le même code idempotent** que la
-notification. Si l'état n'est pas final, affichez « en cours de vérification » et rafraîchissez.
+## 5. Le 500 qui a quand même fonctionné
 
-**Reproduire.** `mock_notification = DELAYED` : le navigateur revient 30 s avant la notification.
+Votre application demande un remboursement, reçoit une erreur 502… mais le remboursement a été fait. Elle réessaie :
+le client est remboursé deux fois.
 
-## 5. Refus carte ≠ échec définitif
+**À faire** : envoyer un en-tête `X-GCS-Idempotence-Key` (la même valeur à chaque nouvel essai de la même opération).
+Le mock, comme Worldline, renvoie alors la réponse de la première requête (avec `X-GCS-Idempotence-Request-Timestamp`)
+au lieu de refaire l'opération. Si la première est encore en cours : `409` / `IdempotenceException`, attendez et réessayez.
 
-**Ce qui se passe.** Après un refus carte, le paiement passe en `PAYMENT_METHOD_CHOSEN` avec un `sub_state`
-`_5xxx`, et une notification est envoyée. Si votre code traite tout état autre que `PAID` comme un échec,
-vous annulez la commande… puis le payeur réessaie avec une autre carte et paie.
+```java
+CallContext ctx = new CallContext().withIdempotenceKey("refund-CMD-14-1");
+client.merchant(pspid).payments().refundPayment(paymentId, request, ctx);
+```
 
-**Parade.** Seuls `CANCELED` et `TIMEOUTED` sont des échecs définitifs. `CREATED` et `PAYMENT_METHOD_CHOSEN`
-sont « en attente », quel que soit le `sub_state`.
+**Tester** : panne `ERROR_AFTER` sur `Remboursement`, puis réessayer avec et sans clé.
 
-**Reproduire.** « Refuser le paiement » sur la passerelle puis « Payer » ; ou `AUTO_DECLINED`.
+Le mock applique l'idempotence à tous les `POST` sauf la création de hosted checkout.
 
-## 6. Paiement après expiration (virement tardif)
+## 6. Deux remboursements identiques
 
-**Ce qui se passe.** Un paiement par virement passe en `TIMEOUTED`, vous libérez la commande… puis les fonds
-arrivent et le paiement passe en `PAID`.
+Sans clé d'idempotence, deux remboursements du même montant sont acceptés, comme chez Worldline. Le mock les accepte
+aussi mais marque le second « doublon probable » dans la fiche du paiement s'il arrive dans la fenêtre configurée
+(2 min par défaut).
 
-**Parade.** Ne considérez jamais `TIMEOUTED` / `CANCELED` comme irréversibles dans votre code : sur une
-transition vers `PAID` d'une commande déjà annulée, déclenchez un traitement d'exception (remboursement ou
-réactivation), plutôt qu'une erreur silencieuse.
+## 7. Deux paiements pour la même commande
 
-**Reproduire.** `AUTO_PAID_AFTER_TIMEOUT`, ou forçage d'état `TIMEOUTED → PAID` dans l'administration.
+Double clic, bouton « retour » du navigateur, deux onglets : deux hosted checkouts pour la même `merchantReference`,
+et parfois deux paiements. Worldline ne l'interdit pas.
 
-## 7. Double remboursement
+**À faire** : réutiliser la session en cours de la commande plutôt que d'en créer une nouvelle, et rembourser ou annuler
+automatiquement un second paiement. La liste des paiements du mock signale les `merchantReference` en double.
 
-**Ce qui se passe.** La requête de remboursement expire, votre code (ou un utilisateur qui reclique) la rejoue.
-GoPay n'a pas d'idempotence : **le second remboursement est exécuté** tant qu'il reste un montant remboursable.
-Deux remboursements partiels de 50 € sur un paiement de 100 € passent tous les deux.
+## 8. Capture et remboursement asynchrones
 
-**Parade.**
-* Enregistrez la **demande** de remboursement localement (avec un identifiant unique) avant l'appel.
-* Sur timeout / 5xx : **ne rejouez pas** ; relisez l'état du paiement (et `GET .../refunds`) pour savoir si le
-  remboursement a eu lieu.
-* Bouton désactivé après clic, contrôle « une demande en cours par paiement ».
+Après `capture`, le statut est `CAPTURE_REQUESTED`, pas `CAPTURED` ; après `refund`, `REFUND_REQUESTED`. Une application
+qui teste `status == CAPTURED` juste après la capture se trompe.
 
-**Reproduire.** Remboursez deux fois le même montant : le mock accepte et marque le second **« Doublon
-probable »**. Pour le timeout : Pannes > `REFUND` > latence 15 000 ms.
+**À faire** : traiter les états « requested » comme « en cours » et attendre le webhook.
 
-## 8. Remboursement asynchrone
+## 9. Montants en centimes
 
-**Ce qui se passe.** `result: ACCEPTED` : le remboursement n'est pas encore fait. L'état du paiement reste `PAID`
-puis change plus tard, avec une notification. Un second remboursement tenté entre-temps est refusé (332) car le
-montant est réservé.
-
-**Parade.** Traitez `ACCEPTED` comme « en cours », confirmez à réception de la notification, et vérifiez toujours
-`result` (une réponse 200 peut contenir `FAILED`).
-
-**Reproduire.** Paramètre « Résultat des remboursements » = `ACCEPTED` ou `FAILED`.
-
-## 9. Jeton expiré ou révoqué
-
-**Ce qui se passe.** Le jeton dure 30 minutes. Un jeton mis en cache trop longtemps, ou invalidé, provoque des
-403 en série.
-
-**Parade.** Cache du jeton avec marge (renouveler à 25 min), et sur une 403 code 200 : invalider le cache,
-redemander un jeton et rejouer **une seule fois**.
-
-**Reproduire.** « Révoquer tous les jetons », ou redémarrer le mock.
-
-## 10. Scope insuffisant
-
-**Ce qui se passe.** Un jeton `payment-create` ne permet que la création ; la lecture d'état renvoie 403.
-
-**Parade.** Utilisez `payment-all` pour tout ce qui n'est pas une simple création, ou deux jetons distincts.
-
-## 11. Montants en centimes et capture partielle
-
-* `amount` est un entier en centimes : `19.90` est refusé, `1990` est attendu.
-* Après une capture partielle, `amount` du paiement devient le montant capturé : ne comparez pas à votre montant
-  de commande initial sans en tenir compte.
-
-## 12. GoPay indisponible
-
-**Ce qui se passe.** 5xx ou timeouts sur toutes les opérations pendant quelques minutes.
-
-**Parade.** Disjoncteur / retry avec backoff **uniquement** sur les lectures ; message clair à l'utilisateur ;
-le batch de réconciliation rattrapera les états.
-
-**Reproduire.** Pannes > `PAYMENT_STATUS` (et/ou `CREATE_PAYMENT`) > `ERROR_BEFORE`, appels `-1`, HTTP 503.
-
-## Liste de contrôle avant la mise en production
-
-- [ ] L'id GoPay est enregistré avant la redirection vers `gw_url`.
-- [ ] Une commande ne peut pas avoir deux paiements actifs ; les paiements orphelins sont détectés.
-- [ ] Les créations et remboursements en échec réseau ne sont pas rejoués à l'aveugle.
-- [ ] L'endpoint de notification répond 200 vite, sans authentification ni CSRF, et ne fait que relire l'état.
-- [ ] Le traitement d'un changement d'état est idempotent et protégé contre la concurrence.
-- [ ] La page de retour relit l'état et partage le même code que la notification.
-- [ ] Un batch réconcilie les paiements non finalisés (notifications perdues).
-- [ ] `PAYMENT_METHOD_CHOSEN` + `_5xxx` n'annule pas la commande.
-- [ ] Une transition `TIMEOUTED`/`CANCELED` → `PAID` est gérée.
-- [ ] `result` est vérifié sur chaque remboursement ; `ACCEPTED` est géré.
-- [ ] Le jeton est renouvelé avant expiration et sur 403.
+`amount: 3490` veut dire 34,90 €. Une erreur d'un facteur 100 passe facilement inaperçue avec de petits montants.

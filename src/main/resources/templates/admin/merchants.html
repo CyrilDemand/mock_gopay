@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Marchands (PSPID)')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: siteHeader('merchants')}"></header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>Marchands (PSPID) et groupes</h1>
+    <p>Comme dans le Merchant Portal Worldline : un <strong>PSPID</strong> est l'identifiant d'une boutique
+        (le <code>merchantId</code> des URL <code>/v2/{merchantId}/…</code>). Un <strong>groupe de marchands</strong> partage
+        une clé API (qui ouvre tous ses PSPID) et une clé de webhook. Un PSPID peut aussi avoir ses propres clés.</p>
+
+    <div th:if="${authMode.name() == 'PERMISSIVE'}" class="fr-alert fr-alert--info fr-alert--sm fr-mb-3w">
+        <p>Mode d'authentification <strong>PERMISSIVE</strong> : toute clé API est acceptée sans vérifier la signature, et un
+            PSPID inconnu est créé automatiquement dans le premier groupe. Passez en STRICT dans
+            <a th:href="@{/admin/settings}">Scénarios &amp; pannes</a> pour tester la signature v1HMAC.</p>
+    </div>
+    <div th:unless="${authMode.name() == 'PERMISSIVE'}" class="fr-alert fr-alert--warning fr-alert--sm fr-mb-3w">
+        <p>Mode d'authentification <strong>STRICT</strong> : seules les clés ci-dessous sont acceptées, la signature v1HMAC est vérifiée
+            et un PSPID inconnu est refusé (403).</p>
+    </div>
+
+    <h2>Groupes de marchands</h2>
+    <p th:if="${groups.isEmpty()}">Aucun groupe.</p>
+    <div th:unless="${groups.isEmpty()}" class="fr-table fr-table--sm fr-table--no-caption">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption>Groupes</caption>
+                <thead><tr><th>Groupe</th><th>Clé API (id / secret)</th><th>Clé webhook (id / secret)</th><th>URL(s) de webhook</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="gr : ${groups}">
+                    <td><strong th:text="${gr.id}">groupe-local</strong><br><span class="fr-hint-text" th:text="${gr.name}"></span></td>
+                    <td><code th:text="${gr.apiKeyId} ?: '—'">KEY</code><br><code class="fr-text--xs" th:text="${gr.apiSecret}"></code></td>
+                    <td><code th:text="${gr.webhookKeyId} ?: '—'">KEY</code><br><code class="fr-text--xs" th:text="${gr.webhookSecret}"></code></td>
+                    <td class="mg-url" th:text="${gr.webhookUrls} ?: '—'">url</td>
+                    <td class="mg-actions">
+                        <a class="fr-btn fr-btn--sm fr-btn--tertiary" th:href="@{/admin/merchants(editGroup=${gr.id})} + '#form-group'">Modifier</a>
+                        <form method="post" th:action="@{/admin/groups/{id}/delete(id=${gr.id})}">
+                            <button class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" type="submit">Supprimer</button></form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+
+    <h2 class="fr-mt-4w">PSPID</h2>
+    <p th:if="${merchants.isEmpty()}">Aucun PSPID.</p>
+    <div th:unless="${merchants.isEmpty()}" class="fr-table fr-table--sm fr-table--no-caption">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption>PSPID</caption>
+                <thead><tr><th>PSPID</th><th>Groupe</th><th>Clé API propre</th><th>Clé webhook propre</th><th>URL(s) de webhook propres</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="mr : ${merchants}">
+                    <td><a th:href="@{/admin/payments(merchantId=${mr.pspid})}"><strong th:text="${mr.pspid}">BoutiqueLocal1</strong></a>
+                        <span th:if="${mr.autoCreated}" class="fr-badge fr-badge--sm fr-badge--info">créé automatiquement</span>
+                        <br><span class="fr-hint-text" th:text="${mr.name}"></span></td>
+                    <td th:text="${mr.groupId} ?: 'aucun'">groupe</td>
+                    <td><th:block th:if="${mr.apiKeyId}"><code th:text="${mr.apiKeyId}">KEY</code><br><code class="fr-text--xs" th:text="${mr.apiSecret}"></code></th:block>
+                        <span th:unless="${mr.apiKeyId}" class="fr-hint-text">celle du groupe</span></td>
+                    <td><th:block th:if="${mr.webhookKeyId}"><code th:text="${mr.webhookKeyId}">KEY</code><br><code class="fr-text--xs" th:text="${mr.webhookSecret}"></code></th:block>
+                        <span th:unless="${mr.webhookKeyId}" class="fr-hint-text">celle du groupe</span></td>
+                    <td class="mg-url"><span th:text="${mr.webhookUrls}" th:if="${mr.webhookUrls}"></span>
+                        <span th:unless="${mr.webhookUrls}" class="fr-hint-text">celles du groupe</span></td>
+                    <td class="mg-actions">
+                        <a class="fr-btn fr-btn--sm fr-btn--tertiary" th:href="@{/admin/merchants(editMerchant=${mr.pspid})} + '#form-merchant'">Modifier</a>
+                        <form method="post" th:action="@{/admin/merchants/{id}/delete(id=${mr.pspid})}">
+                            <button class="fr-btn fr-btn--sm fr-btn--tertiary-no-outline" type="submit">Supprimer</button></form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+
+    <div class="fr-grid-row fr-grid-row--gutters fr-mt-4w">
+        <div class="fr-col-12 fr-col-lg-6">
+            <form method="post" th:action="@{/admin/merchants}" class="fr-p-3w mg-box" id="form-merchant">
+                <h2 class="fr-h5" th:text="${editingMerchant} ? 'Modifier le PSPID ' + ${m.pspid} : 'Ajouter un PSPID'">Ajouter un PSPID</h2>
+                <div class="fr-input-group"><label class="fr-label" for="m-pspid">PSPID <span class="fr-hint-text">Le même que dans le Merchant Portal, ex. BoutiqueLocal1</span></label>
+                    <input class="fr-input" id="m-pspid" name="pspid" th:value="${m.pspid}" th:readonly="${editingMerchant}" required></div>
+                <div class="fr-input-group"><label class="fr-label" for="m-name">Libellé</label>
+                    <input class="fr-input" id="m-name" name="name" th:value="${m.name}"></div>
+                <div class="fr-select-group"><label class="fr-label" for="m-group">Groupe de marchands</label>
+                    <select class="fr-select" id="m-group" name="groupId">
+                        <option value="">Aucun</option>
+                        <option th:each="gr : ${groups}" th:value="${gr.id}" th:text="${gr.id}" th:selected="${gr.id == m.groupId}">groupe</option>
+                    </select></div>
+                <p class="fr-text--sm fr-mb-1w">Clés propres au PSPID (facultatives : sinon celles du groupe).</p>
+                <div class="fr-grid-row fr-grid-row--gutters">
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="m-ak">Clé API (id)</label><input class="fr-input" id="m-ak" name="apiKeyId" th:value="${m.apiKeyId}"></div></div>
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="m-as">Secret API</label><input class="fr-input" id="m-as" name="apiSecret" th:value="${m.apiSecret}"></div></div>
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="m-wk">Clé webhook (id)</label><input class="fr-input" id="m-wk" name="webhookKeyId" th:value="${m.webhookKeyId}"></div></div>
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="m-ws">Secret webhook</label><input class="fr-input" id="m-ws" name="webhookSecret" th:value="${m.webhookSecret}"></div></div>
+                </div>
+                <div class="fr-input-group"><label class="fr-label" for="m-urls">URL(s) de webhook <span class="fr-hint-text">Une par ligne ou séparées par des virgules. Vide = celles du groupe.</span></label>
+                    <textarea class="fr-input" id="m-urls" name="webhookUrls" rows="2" th:text="${m.webhookUrls}"></textarea></div>
+                <button class="fr-btn" type="submit">Enregistrer</button>
+                <a th:if="${editingMerchant}" class="fr-btn fr-btn--tertiary" th:href="@{/admin/merchants}">Annuler</a>
+            </form>
+        </div>
+        <div class="fr-col-12 fr-col-lg-6">
+            <form method="post" th:action="@{/admin/groups}" class="fr-p-3w mg-box" id="form-group">
+                <h2 class="fr-h5" th:text="${editingGroup} ? 'Modifier le groupe ' + ${g.id} : 'Ajouter un groupe'">Ajouter un groupe</h2>
+                <div class="fr-input-group"><label class="fr-label" for="g-id">Identifiant</label>
+                    <input class="fr-input" id="g-id" name="id" th:value="${g.id}" th:readonly="${editingGroup}" required></div>
+                <div class="fr-input-group"><label class="fr-label" for="g-name">Libellé</label>
+                    <input class="fr-input" id="g-name" name="name" th:value="${g.name}"></div>
+                <div class="fr-grid-row fr-grid-row--gutters">
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="g-ak">Clé API (id)</label><input class="fr-input" id="g-ak" name="apiKeyId" th:value="${g.apiKeyId}"></div></div>
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="g-as">Secret API</label><input class="fr-input" id="g-as" name="apiSecret" th:value="${g.apiSecret}"></div></div>
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="g-wk">Clé webhook (id)</label><input class="fr-input" id="g-wk" name="webhookKeyId" th:value="${g.webhookKeyId}"></div></div>
+                    <div class="fr-col-6"><div class="fr-input-group"><label class="fr-label" for="g-ws">Secret webhook</label><input class="fr-input" id="g-ws" name="webhookSecret" th:value="${g.webhookSecret}"></div></div>
+                </div>
+                <div class="fr-input-group"><label class="fr-label" for="g-urls">URL(s) de webhook <span class="fr-hint-text">Utilisées par tous les PSPID du groupe qui n'en ont pas.</span></label>
+                    <textarea class="fr-input" id="g-urls" name="webhookUrls" rows="2" th:text="${g.webhookUrls}"></textarea></div>
+                <button class="fr-btn" type="submit">Enregistrer</button>
+                <a th:if="${editingGroup}" class="fr-btn fr-btn--tertiary" th:href="@{/admin/merchants}">Annuler</a>
+            </form>
+        </div>
+    </div>
+    <form method="post" th:action="@{/admin/merchants/reset}" class="fr-mt-3w">
+        <button class="fr-btn fr-btn--sm fr-btn--tertiary fr-btn--icon-left fr-icon-refresh-line" type="submit">Revenir à la configuration de application.yml</button>
+    </form>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

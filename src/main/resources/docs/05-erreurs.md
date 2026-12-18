@@ -1,92 +1,48 @@
 # Codes d'erreur
 
-## Format
-
-Toutes les erreurs de `/api` (et de `/mock/api`) ont le format GoPay :
+Les erreurs ont le format Worldline, que le SDK transforme en exception :
 
 ```json
 {
-  "date_issued": "2026-12-17T10:15:30.000+0100",
-  "errors": [
-    {
-      "scope": "F",
-      "field": "amount",
-      "error_code": 110,
-      "error_name": "MANDATORY",
-      "message": "Champ obligatoire manquant",
-      "description": "amount est obligatoire (en centimes)"
-    }
-  ]
+  "errorId": "5b9f4c0e-…",
+  "errors": [{
+    "errorCode": "50001128", "category": "PAYMENT_PLATFORM_ERROR", "httpStatusCode": 400,
+    "id": "ACTION_NOT_ALLOWED_ON_TRANSACTION", "message": "…", "retriable": false
+  }]
 }
 ```
 
-* `scope` : `G` (globale) ou `F` (liée au champ `field`) ;
-* plusieurs erreurs de validation sont renvoyées **en une seule fois** ;
-* `description` explique précisément la cause (texte propre au mock).
+| HTTP | `id` (`errorCode`) | Quand | Exception du SDK |
+|---|---|---|---|
+| 400 | `PARAMETER_NOT_FOUND_IN_REQUEST` (50001111) | Champ obligatoire absent (montant, devise, returnUrl…) | `ValidationException` |
+| 400 | `INVALID_VALUE` (50001110) | Valeur incorrecte (montant ≤ 0, merchantReference > 40 caractères, URL non absolue…) | `ValidationException` |
+| 400 | `INVALID_REQUEST_BODY` (50001112) | JSON illisible | `ValidationException` |
+| 400 | `ACTION_NOT_ALLOWED_ON_TRANSACTION` (50001128) | Capture d'un paiement déjà capturé, remboursement supérieur au capturé, annulation d'un paiement capturé… | `ValidationException` |
+| 401 | `MISSING_OR_INVALID_AUTHORIZATION` (9002) | Mode STRICT : clé inconnue, signature fausse, en-tête `Date` absent ou décalé | `ApiException` (statut 401) |
+| 402 | `REFUND_REFUSED` (30171001) | Remboursement refusé (mode `REJECTED`) ; le corps contient `refundResult` | `DeclinedRefundException` (`getRefundResponse()`) |
+| 403 | `ACCESS_TO_MERCHANT_NOT_ALLOWED` (9007) | Mode STRICT : la clé n'ouvre pas ce PSPID, ou PSPID inconnu | `AuthorizationException` |
+| 404 | `UNKNOWN_PAYMENT_ID` (50001130) | Paiement inconnu pour ce PSPID | `ReferenceException` |
+| 404 | `UNKNOWN_HOSTED_CHECKOUT_ID` (50001131) | Session inconnue pour ce PSPID | `ReferenceException` |
+| 404 | `RESOURCE_NOT_FOUND` (1002) | Chemin `/v2/**` non simulé par le mock | `ReferenceException` |
+| 409 | `DUPLICATE_REQUEST_IN_PROGRESS` (30001002) | Même `X-GCS-Idempotence-Key` alors que la première requête est en cours | `IdempotenceException` |
+| 5xx | `INTERNAL_SERVER_ERROR` (30001001) | Panne simulée (`retriable: true`) | `PlatformException` (500, 502, 503), sinon `ApiException` |
 
-Ne basez pas votre logique sur `message` ni sur `description`, mais sur le **code HTTP** et l'`error_code`.
+## Refus de carte
 
-## Codes HTTP
+Un refus de carte n'est **pas** une erreur d'API : le client voit le refus sur la page de paiement, le paiement passe en
+`REJECTED` (statusCode 2) et `statusOutput.errors` donne la raison :
 
-| HTTP | Quand | Que faire côté client |
+| Carte | `id` | `errorCode` |
 |---|---|---|
-| 200 | Succès | — |
-| 400 | JSON illisible | Bug client : ne pas réessayer |
-| 403 | Jeton absent, expiré, révoqué, scope insuffisant, mauvais identifiants, GoID non autorisé | Redemander **un** jeton puis rejouer **une** fois |
-| 404 | Paiement inconnu (304) | Ne pas réessayer ; vérifier l'id stocké |
-| 405 / 415 | Mauvaise méthode / mauvais Content-Type | Bug client |
-| 409 | Validation ou état incompatible | Ne pas réessayer tel quel |
-| 500 / 502 / 503 / 504 | Panne (simulée ici) | Réessayer **avec précaution** : l'opération a pu être faite (voir doublons) |
-| *timeout* | Pas de réponse | Idem : **état inconnu**, relire avant de rejouer |
+| 4000 0000 0000 0002 | `AUTHORIZATION_REFUSED_INSUFFICIENT_FUNDS` | 30511001 |
+| 4000 0000 0000 0069 | `CARD_EXPIRED` | 30331001 |
+| 4000 0000 0000 0119 | `FRAUD_SUSPECTED` | 30591001 |
 
-## Codes `error_code`
+## Erreurs qui ne viennent pas du mock
 
-| Code | Nom | Cas typiques dans le mock |
-|---|---|---|
-| 100 | `SYSTEM_ERROR` | Panne injectée, erreur inattendue |
-| 110 | `MANDATORY` | `amount`, `currency`, `order_number`, `target.goid`, `callback.return_url`, `scope`, `grant_type` manquants ; remboursement sans `amount` |
-| 111 | `WRONG_FORMAT` | Montant ≤ 0, devise inconnue, URL invalide, moyen de paiement inconnu, `mock_scenario` inconnu, JSON illisible |
-| 112 | `ALREADY_EXISTS` | `order_number` déjà utilisé, **seulement** si `reject-duplicate-order-number` est activé |
-| 115 | `AMBIGUOUS` | Préautorisation et récurrence demandées ensemble |
-| 116 | `INVALID_REQUEST` | Corps absent, méthode ou Content-Type non supportés |
-| 200 | `UNAUTHORIZED_ACCESS` | Jeton absent / inconnu / expiré / révoqué, scope `payment-create` pour une lecture, autre GoID |
-| 201 | `UNSUPPORTED_GRANT` | `grant_type` autre que `client_credentials` |
-| 202 | `WRONG_CREDENTIALS` | ClientID / ClientSecret faux, en-tête Basic absent ou mal formé |
-| 303 | `PAYMENT_WRONG_STATE` | Capture / annulation hors `AUTHORIZED`, action payeur sur un paiement terminé |
-| 304 | `PAYMENT_NOT_FOUND` | Id inconnu (HTTP 404) |
-| 330 | `REFUND_FAILED` | Remboursement d'un paiement non `PAID` / `PARTIALLY_REFUNDED`, ou `AUTHORIZED` |
-| 332 | `WRONG_AMOUNT` | Remboursement > reste remboursable (en comptant les remboursements `ACCEPTED` en cours), capture > montant autorisé |
-| 340 | `RECURRENCE_FAILED` | Échéance demandée alors que le paiement initial n'est pas payé |
-| 341 | `RECURRENCE_NOT_SUPPORTED` | Paiement non récurrent, ou cycle autre que `ON_DEMAND` |
-| 342 | `RECURRENCE_STOPPED` | Récurrence arrêtée par `void-recurrence` |
-| 343 | `RECURRENCE_EXPIRED` | `recurrence_date_to` dépassée |
-| 351 | `PREAUTH_VOIDED` | Préautorisation déjà annulée |
-| 353 | `PREAUTH_NOT_SUPPORTED` | Capture / annulation d'un paiement non préautorisé |
-
-## Résultats d'opération (`result`)
-
-Remboursement, capture et annulations renvoient `{"id": ..., "result": "..."}` :
-
-| `result` | Signification |
+| Symptôme | Cause probable |
 |---|---|
-| `FINISHED` | Fait |
-| `ACCEPTED` | Pris en compte, sera fait plus tard (l'état du paiement change ensuite, avec notification) |
-| `FAILED` | Échec, HTTP 200 quand même : **vérifiez toujours `result`** |
-
-## Sous-états (`sub_state`)
-
-| Code | Signification |
-|---|---|
-| `_101` | Paiement en attente (virement initié, fonds non reçus) |
-| `_102` | En attente de confirmation en ligne |
-| `_3001` | Virement confirmé par avis bancaire |
-| `_5002` | Plafond de la carte dépassé |
-| `_5003` | Refus de la banque émettrice |
-| `_5005` | Carte bloquée |
-| `_5006` | Fonds insuffisants |
-| `_5007` | Carte expirée |
-| `_5009` | Échec du contrôle CVV/CVC |
-| `_5017` | Échec de l'authentification 3-D Secure |
-
-Un `sub_state` en `_5xxx` sur un paiement `PAYMENT_METHOD_CHOSEN` signifie « tentative refusée » : ce n'est **pas
-un échec définitif**, le payeur peut réessayer tant que le paiement n'est pas `CANCELED` ou `TIMEOUTED`.
+| `NotFoundException` / 404 HTML | Mauvais endpoint (préfixe `/v2` en double, mauvais port), ou ancien mock lancé |
+| `CommunicationException` | Mock arrêté, ou panne de latence plus longue que le timeout du SDK |
+| Votre application rejette les webhooks (signature) | Sa clé webhook ne correspond pas à celle du PSPID ou du groupe dans le mock |
+| Aucun webhook reçu | Pas d'URL configurée, mode `NONE`, ou URL injoignable : regardez la page **Webhooks** |

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Appels API')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: siteHeader('apicalls')}"></header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <h1>Appels API reçus</h1>
+    <p>Les derniers appels faits à <code>/v2/**</code> par vos applications, avec le résultat de la vérification de signature.
+        Utile pour comprendre un 401, un 403 ou un rejeu d'idempotence.</p>
+
+    <div th:if="${selected}" class="fr-p-3w mg-box fr-mb-4w">
+        <h2 class="fr-h5" th:text="${selected.method} + ' ' + ${selected.path}">GET /v2</h2>
+        <p class="fr-text--sm">
+            <span th:text="'HTTP ' + ${selected.status}"></span> · <span th:text="${selected.durationMs} + ' ms'"></span>
+            · clé <code th:text="${selected.apiKeyId} ?: 'aucune'">key</code>
+            <span th:if="${selected.authProblem}" class="fr-error-text" th:text="${selected.authProblem}"></span>
+            <span th:if="${selected.idempotenceKey}" th:text="' · X-GCS-Idempotence-Key ' + ${selected.idempotenceKey} + (${selected.idempotentReplay} ? ' (rejeu)' : '')"></span>
+        </p>
+        <div class="fr-grid-row fr-grid-row--gutters">
+            <div class="fr-col-12 fr-col-lg-6"><h3 class="fr-h6">Requête</h3><pre class="mg-json" th:text="${selected.requestBody} ?: '(vide)'">{}</pre></div>
+            <div class="fr-col-12 fr-col-lg-6"><h3 class="fr-h6">Réponse</h3><pre class="mg-json" th:text="${selected.responseBody} ?: '(vide)'">{}</pre></div>
+        </div>
+    </div>
+
+    <p th:if="${calls.isEmpty()}">Aucun appel pour l'instant.</p>
+    <div th:unless="${calls.isEmpty()}" class="fr-table fr-table--sm fr-table--no-caption">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption>Appels API</caption>
+                <thead><tr><th>Heure</th><th>Requête</th><th>PSPID</th><th>Clé API</th><th>Signature</th><th>Statut</th><th>Durée</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${calls}">
+                    <td class="mg-nowrap" th:text="${@fmt.time(c.at)}">t</td>
+                    <td><a th:href="@{/admin/api-calls(id=${c.id})}" th:text="${c.method} + ' ' + ${c.path}">GET /v2</a>
+                        <span th:if="${c.idempotentReplay}" class="fr-badge fr-badge--sm fr-badge--info">rejeu idempotent</span></td>
+                    <td th:text="${c.merchantId} ?: '—'">pspid</td>
+                    <td class="mg-mono" th:text="${c.apiKeyId} ?: '—'">key</td>
+                    <td>
+                        <span th:if="${c.signatureValid == true}" class="fr-badge fr-badge--sm fr-badge--success">valide</span>
+                        <span th:if="${c.signatureValid == false}" class="fr-badge fr-badge--sm fr-badge--error">invalide</span>
+                        <span th:if="${c.signatureValid == null}" class="fr-hint-text">non vérifiée</span>
+                        <span th:if="${c.authProblem}" class="fr-hint-text" th:text="${c.authProblem}"></span>
+                    </td>
+                    <td><span th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + (${c.status} < 300 ? 'fr-badge--success' : (${c.status} < 500 ? 'fr-badge--warning' : 'fr-badge--error'))" th:text="${c.status}">200</span></td>
+                    <td class="mg-nowrap" th:text="${c.durationMs} + ' ms'">1 ms</td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

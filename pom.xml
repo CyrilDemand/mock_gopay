@@ -10,17 +10,18 @@
         <relativePath/>
     </parent>
 
-    <groupId>fr.mockgopay</groupId>
-    <artifactId>mock-gopay</artifactId>
+    <groupId>fr.mockworldline</groupId>
+    <artifactId>mock-worldline</artifactId>
     <version>1.0.0-SNAPSHOT</version>
-    <name>mock-gopay</name>
-    <description>Simulateur local de l'API REST GoPay (paiements, remboursements, préautorisations, récurrences, notifications)</description>
+    <name>mock-worldline</name>
+    <description>Simulateur local de l'API Worldline Direct v2 (hosted checkout, paiements, captures, remboursements, webhooks signés)</description>
 
     <properties>
         <java.version>21</java.version>
         <springdoc.version>3.3.0</springdoc.version>
         <dsfr.version>1.15.4</dsfr.version>
         <commonmark.version>0.33.0</commonmark.version>
+        <worldline-sdk.version>11.1.2</worldline-sdk.version>
     </properties>
 
     <dependencies>
@@ -93,6 +94,13 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- SDK officiel Worldline Direct : les tests appellent le mock exactement comme une application marchande -->
+        <dependency>
+            <groupId>com.worldline-solutions</groupId>
+            <artifactId>onlinepayments-sdk-java</artifactId>
+            <version>${worldline-sdk.version}</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

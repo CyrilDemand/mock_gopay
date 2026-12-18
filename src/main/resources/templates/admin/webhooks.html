@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="fr" data-fr-scheme="system" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Webhooks')}"></head>
+<body>
+<div th:replace="~{fragments/layout :: skiplinks}"></div>
+<header th:replace="~{fragments/layout :: siteHeader('webhooks')}"></header>
+<main id="content" role="main" class="fr-container fr-my-6w">
+    <div th:replace="~{fragments/layout :: flash}"></div>
+    <div class="fr-grid-row fr-grid-row--middle">
+        <div class="fr-col"><h1>Webhooks</h1></div>
+        <div class="fr-col-auto">
+            <form method="post" th:action="@{/admin/webhooks/retry-now}">
+                <button class="fr-btn fr-btn--secondary fr-btn--sm fr-btn--icon-left fr-icon-refresh-line" type="submit">Relancer maintenant les nouveaux essais</button>
+            </form>
+        </div>
+    </div>
+    <p>Chaque évènement est envoyé en <code>POST</code> JSON signé (<code>X-GCS-Signature</code> = HMAC-SHA256 du corps en base64,
+        <code>X-GCS-KeyId</code>). Une réponse 2xx valide la livraison ; sinon le mock réessaie selon le calendrier configuré.</p>
+
+    <form method="get" th:action="@{/admin/webhooks}" class="fr-grid-row fr-grid-row--gutters fr-grid-row--bottom fr-mb-3w">
+        <div class="fr-col-12 fr-col-md-4"><div class="fr-select-group">
+            <label class="fr-label" for="f-status">Statut</label>
+            <select class="fr-select" id="f-status" name="status">
+                <option value="">Tous</option>
+                <option th:each="st : ${statuses}" th:value="${st}" th:text="${st.label}" th:selected="${st == status}">x</option>
+            </select>
+        </div></div>
+        <div class="fr-col-12 fr-col-md-4"><button class="fr-btn" type="submit">Filtrer</button></div>
+    </form>
+
+    <p th:if="${deliveries.isEmpty()}">Aucun webhook.</p>
+    <th:block th:unless="${deliveries.isEmpty()}"><div th:replace="~{admin/webhooks :: deliveryTable(${deliveries})}"></div></th:block>
+
+    <th:block th:if="false">
+    <div th:fragment="deliveryTable(list)" class="fr-table fr-table--sm fr-table--no-caption">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption>Webhooks</caption>
+                <thead><tr><th>Créé</th><th>Évènement</th><th>Paiement</th><th>URL</th><th>Statut</th><th>Essais</th><th>Dernière réponse</th><th></th></tr></thead>
+                <tbody>
+                <tr th:each="d : ${list}">
+                    <td class="mg-nowrap" th:text="${@fmt.time(d.createdAt)}">t</td>
+                    <td><strong th:text="${d.eventType}">payment.captured</strong><br>
+                        <span class="mg-mono fr-text--xs" th:text="${d.eventId}">id</span>
+                        <span th:if="${d.copyCount > 1}" class="fr-badge fr-badge--sm fr-badge--warning" th:text="'copie ' + ${d.copyIndex} + '/' + ${d.copyCount}">copie</span>
+                        <span th:if="${d.reason}" class="fr-hint-text" th:text="${d.reason}"></span></td>
+                    <td><a th:if="${d.paymentId}" th:href="@{/admin/payments/{id}(id=${d.paymentId})}" th:text="${d.merchantId}">pspid</a>
+                        <span th:unless="${d.paymentId}" th:text="${d.merchantId}">pspid</span></td>
+                    <td class="mg-url" th:text="${d.url} ?: '—'">url</td>
+                    <td><p th:replace="~{fragments/layout :: state(${d.status})}"></p>
+                        <span th:if="${d.nextAttemptAt != null and (d.status.name() == 'RETRYING' or d.status.name() == 'PENDING')}" class="fr-hint-text"
+                              th:text="'prochain essai ' + ${@fmt.time(d.nextAttemptAt)}"></span></td>
+                    <td th:text="${d.attempts} + '/' + ${d.maxAttempts}">1/6</td>
+                    <td class="fr-text--sm">
+                        <span th:if="${d.lastHttpStatus}" th:text="'HTTP ' + ${d.lastHttpStatus}"></span>
+                        <span th:if="${d.lastDurationMs}" th:text="'(' + ${d.lastDurationMs} + ' ms)'"></span>
+                        <span th:if="${d.lastError}" class="fr-error-text fr-mt-0" th:text="${d.lastError}"></span>
+                    </td>
+                    <td>
+                        <form th:if="${d.url}" method="post" th:action="@{/admin/webhooks/{id}/resend(id=${d.id})}">
+                            <button class="fr-btn fr-btn--sm fr-btn--tertiary" type="submit">Renvoyer</button>
+                        </form>
+                        <details><summary class="fr-text--xs">Corps</summary><pre class="mg-json" th:text="${d.body}">{}</pre></details>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+    </th:block>
+
+    <h2 class="fr-mt-6w">Récepteur de test intégré</h2>
+    <p>Pour essayer sans votre application, utilisez l'URL <code th:text="${echoUrl}">url</code> : le mock reçoit ses propres
+        webhooks et vérifie leur signature avec les clés connues.</p>
+    <form method="post" th:action="@{/admin/webhooks/echo/clear}" class="fr-mb-2w">
+        <button class="fr-btn fr-btn--sm fr-btn--tertiary fr-btn--icon-left fr-icon-delete-line" type="submit">Vider</button>
+    </form>
+    <p th:if="${echo.isEmpty()}">Rien reçu.</p>
+    <div th:unless="${echo.isEmpty()}" class="fr-table fr-table--sm fr-table--no-caption">
+        <div class="fr-table__wrapper"><div class="fr-table__container"><div class="fr-table__content">
+            <table>
+                <caption>Webhooks reçus</caption>
+                <thead><tr><th>Reçu</th><th>Évènement</th><th>Paiement</th><th>Signature</th><th>retry-count</th><th>Réponse</th><th>Corps</th></tr></thead>
+                <tbody>
+                <tr th:each="r : ${echo}">
+                    <td class="mg-nowrap" th:text="${@fmt.time(r.receivedAt)}">t</td>
+                    <td><strong th:text="${r.eventType}">type</strong><br><span class="mg-mono fr-text--xs" th:text="${r.eventId}">id</span></td>
+                    <td class="mg-mono" th:text="${r.paymentId} ?: '—'">id</td>
+                    <td><span th:if="${r.signatureValid}" class="fr-badge fr-badge--sm fr-badge--success">valide</span>
+                        <span th:unless="${r.signatureValid}" class="fr-badge fr-badge--sm fr-badge--error" th:text="${r.signatureProblem} ?: 'invalide'">invalide</span>
+                        <span class="fr-hint-text" th:text="${r.keyId}"></span></td>
+                    <td th:text="${r.retryCount} ?: '—'">0</td>
+                    <td th:text="${r.responseStatus}">200</td>
+                    <td><details><summary class="fr-text--xs">Voir</summary><pre class="mg-json" th:text="${r.body}">{}</pre></details></td>
+                </tr>
+                </tbody>
+            </table>
+        </div></div></div>
+    </div>
+</main>
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>

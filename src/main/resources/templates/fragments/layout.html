@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no">
     <meta name="format-detection" content="telephone=no,date=no,address=no,email=no,url=no">
     <meta name="theme-color" content="#000091">
-    <title th:text="${title} + ' — Mock GoPay'">Mock GoPay</title>
+    <title th:text="${title} + ' — Mock Worldline Direct'">Mock Worldline Direct</title>
     <link rel="stylesheet" th:href="@{/webjars/gouvfr__dsfr/dist/dsfr.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/gouvfr__dsfr/dist/utility/icons/icons.min.css}">
     <link rel="stylesheet" th:href="@{/css/app.css}">
@@ -25,7 +25,7 @@
     </nav>
 </div>
 
-<header th:fragment="header(active)" role="banner" class="fr-header">
+<header th:fragment="siteHeader(active)" role="banner" class="fr-header">
     <div class="fr-header__body">
         <div class="fr-container">
             <div class="fr-header__body-row">
@@ -40,11 +40,11 @@
                         </div>
                     </div>
                     <div class="fr-header__service">
-                        <a th:href="@{/}" title="Accueil — Mock GoPay">
-                            <p class="fr-header__service-title">Mock GoPay
+                        <a th:href="@{/}" title="Accueil — Mock Worldline Direct">
+                            <p class="fr-header__service-title">Mock Worldline Direct
                                 <span class="fr-badge fr-badge--sm fr-badge--green-menthe">Simulation</span></p>
                         </a>
-                        <p class="fr-header__service-tagline">Simulateur local de la passerelle de paiement GoPay</p>
+                        <p class="fr-header__service-tagline">Simulateur local de l'API Worldline Direct (hosted checkout, webhooks)</p>
                     </div>
                 </div>
                 <div class="fr-header__tools">
@@ -66,13 +66,32 @@
                 <ul class="fr-nav__list">
                     <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/}" th:attrappend="aria-current=${active == 'dashboard'} ? 'page'">Tableau de bord</a></li>
                     <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/payments}" th:attrappend="aria-current=${active == 'payments'} ? 'page'">Paiements</a></li>
-                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/shops}" th:attrappend="aria-current=${active == 'shops'} ? 'page'">Boutiques</a></li>
-                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/notifications}" th:attrappend="aria-current=${active == 'notifications'} ? 'page'">Notifications</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/merchants}" th:attrappend="aria-current=${active == 'merchants'} ? 'page'">Marchands (PSPID)</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/webhooks}" th:attrappend="aria-current=${active == 'webhooks'} ? 'page'">Webhooks</a></li>
+                    <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/api-calls}" th:attrappend="aria-current=${active == 'apicalls'} ? 'page'">Appels API</a></li>
                     <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/admin/settings}" th:attrappend="aria-current=${active == 'settings'} ? 'page'">Scénarios &amp; pannes</a></li>
                     <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/docs}" th:attrappend="aria-current=${active == 'docs'} ? 'page'">Documentation</a></li>
                     <li class="fr-nav__item"><a class="fr-nav__link" th:href="@{/swagger-ui.html}">API (Swagger)</a></li>
                 </ul>
             </nav>
+        </div>
+    </div>
+</header>
+
+<header th:fragment="checkoutHeader" role="banner" class="fr-header">
+    <div class="fr-header__body">
+        <div class="fr-container">
+            <div class="fr-header__body-row">
+                <div class="fr-header__brand">
+                    <div class="fr-header__brand-top">
+                        <div class="fr-header__logo"><p class="fr-logo">République<br>Française</p></div>
+                    </div>
+                    <div class="fr-header__service">
+                        <p class="fr-header__service-title">Page de paiement <span class="fr-badge fr-badge--sm fr-badge--green-menthe">Simulation</span></p>
+                        <p class="fr-header__service-tagline">Hosted checkout simulé par Mock Worldline Direct — aucun débit réel</p>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </header>
@@ -104,14 +123,14 @@
     <div class="fr-container">
         <div class="fr-footer__body">
             <div class="fr-footer__brand fr-enlarge-link">
-                <a th:href="@{/}" title="Retour à l'accueil — Mock GoPay">
+                <a th:href="@{/}" title="Retour à l'accueil — Mock Worldline Direct">
                     <p class="fr-logo">République<br>Française</p>
                 </a>
             </div>
             <div class="fr-footer__content">
                 <p class="fr-footer__content-desc">
-                    Mock GoPay simule l'API REST GoPay (paiements, remboursements, préautorisations, récurrences)
-                    et, surtout, envoie les notifications (webhooks) vers vos applications hébergées hors d'Internet.
+                    Mock Worldline Direct simule l'API Worldline Direct v2 (hosted checkout, captures, annulations, remboursements)
+                    et, surtout, envoie les webhooks signés vers vos applications hébergées hors d'Internet.
                 </p>
                 <ul class="fr-footer__content-list">
                     <li class="fr-footer__content-item"><a class="fr-footer__content-link" th:href="@{/docs}">Documentation</a></li>
@@ -136,6 +155,12 @@
 <th:block th:fragment="scripts">
     <script type="module" th:src="@{/webjars/gouvfr__dsfr/dist/dsfr.module.min.js}"></script>
     <script nomodule th:src="@{/webjars/gouvfr__dsfr/dist/dsfr.nomodule.min.js}"></script>
+    <script>
+        document.addEventListener('submit', function (e) {
+            var msg = e.target.getAttribute && e.target.getAttribute('data-confirm');
+            if (msg && !window.confirm(msg)) { e.preventDefault(); }
+        });
+    </script>
 </th:block>
 
 <p th:fragment="state(state)" th:class="'fr-badge fr-badge--sm fr-badge--no-icon ' + ${state.badgeClass}" th:text="${state.label}">état</p>

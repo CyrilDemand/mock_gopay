@@ -1,7 +1,7 @@
 # =====================================================================
-#  Mock GoPay — configuration
+#  Mock Worldline Direct — configuration
 #  Toute valeur peut être surchargée par variable d'environnement
-#  (ex. MOCK_NOTIFICATIONS_FORCED_URL, SERVER_PORT) ou --propriete=valeur.
+#  (ex. MOCK_WEBHOOKS_FORCED_URL, SERVER_PORT) ou --propriete=valeur.
 # =====================================================================
 server:
   port: 8089
@@ -11,15 +11,15 @@ server:
     include-message: always
   servlet:
     session:
-      # Pas de ;jsessionid dans les URL de redirection (passerelle, retour boutique)
+      # Pas de ;jsessionid dans les URL de redirection (page de paiement, retour boutique)
       tracking-modes: cookie
 
 spring:
   application:
-    name: mock-gopay
+    name: mock-worldline
   datasource:
-    # Base H2 fichier : les paiements survivent à un redémarrage du mock (l'app marchande garde leurs ids).
-    url: jdbc:h2:file:./data/mockgopay;DB_CLOSE_ON_EXIT=FALSE
+    # Base H2 fichier : les paiements survivent à un redémarrage du mock (l'application marchande garde leurs id).
+    url: jdbc:h2:file:./data/mockworldline;DB_CLOSE_ON_EXIT=FALSE
     username: sa
     password: ""
   jpa:
@@ -50,50 +50,69 @@ management:
 
 logging:
   level:
-    fr.mockgopay: INFO
+    fr.mockworldline: INFO
 
 mock:
-  # URL publique du mock, utilisée pour construire gw_url.
-  # Vide = déduite de la requête (http://localhost:8089 si l'app marchande appelle localhost).
+  # URL publique du mock, utilisée pour construire redirectUrl (page de paiement).
+  # Vide = déduite de la requête (http://localhost:8089 si l'application marchande appelle localhost).
   public-base-url: ""
-  # Boutiques GoPay : un GoID et les identifiants API qui y donnent accès.
-  # Créées au démarrage si leur GoID n'existe pas encore, puis modifiables à chaud (page Boutiques, /mock/api/shops).
-  # Plusieurs boutiques peuvent partager le même client-id (un compte qui gère plusieurs boutiques).
-  shops:
-    - name: "Boutique principale"
-      goid: 8123456789
-      client-id: "1234567890"
-      client-secret: "mock-secret"
-#    - name: "Boutique B"
-#      goid: 8222222222
-#      client-id: "2222222222"
-#      client-secret: "secret-b"
+
   auth:
-    # true : seuls les identifiants des boutiques sont acceptés. false : n'importe quel client_id/secret, tous GoID.
-    strict: true
-    token-ttl: 30m
+    # PERMISSIVE : toute clé API / signature acceptée, PSPID inconnus créés à la volée (le plus simple en local).
+    # STRICT : comme Worldline (clé connue, signature v1HMAC valide, PSPID autorisé pour la clé).
+    mode: PERMISSIVE
+    max-clock-skew: 15m
+
+  # Groupes de marchands (Merchant Portal) : une clé API et une clé webhook partagées par tous leurs PSPID.
+  # Créés au démarrage s'ils n'existent pas encore, puis modifiables à chaud (page Marchands, /mock/api/groups).
+  groups:
+    - id: groupe-local
+      name: "Groupe de marchands local"
+      api-key-id: "MOCK-API-KEY"
+      api-secret: "mock-api-secret"
+      webhook-key-id: "MOCK-WEBHOOK-KEY"
+      webhook-secret: "mock-webhook-secret"
+      # URL de webhook par défaut des PSPID du groupe (si la requête n'envoie pas feedbacks.webhooksUrls)
+      webhook-urls: []
+
+  # Marchands (PSPID = {merchantId} des URL /v2/{merchantId}/...).
+  merchants:
+    - pspid: BoutiqueLocal1
+      name: "Boutique locale 1"
+      group: groupe-local
+#    - pspid: BoutiqueLocal2
+#      name: "Boutique locale 2"
+#      group: groupe-local
+#    - pspid: BoutiqueAutonome           # un PSPID avec ses propres clés, hors groupe
+#      api-key-id: "AUTRE-KEY"
+#      api-secret: "autre-secret"
+#      webhook-key-id: "AUTRE-WEBHOOK-KEY"
+#      webhook-secret: "autre-webhook-secret"
+#      webhook-urls: ["http://localhost:8080/webhooks/worldline"]
+
   payment:
-    # MANUAL | AUTO_PAID | AUTO_DECLINED | AUTO_CANCELED | AUTO_TIMEOUTED | AUTO_BANK_TRANSFER | AUTO_PAID_AFTER_TIMEOUT
+    # MANUAL | AUTO_PAID | AUTO_DECLINED | AUTO_CANCELLED | AUTO_EXPIRED
     default-scenario: MANUAL
     auto-delay: 2s
-    # Expiration des paiements non finalisés (0 = jamais)
-    timeout: 60m
-    # GoPay réel : false (deux paiements peuvent avoir le même order_number)
-    reject-duplicate-order-number: false
+    # Durée d'une session hosted checkout si la requête n'envoie pas sessionTimeout (Worldline : 180 min)
+    session-timeout: 180m
+    # ASYNC : CAPTURE_REQUESTED (91) puis CAPTURED (9) après capture-delay ; IMMEDIATE : CAPTURED tout de suite
+    capture-mode: ASYNC
+    capture-delay: 5s
+    # ASYNC : REFUND_REQUESTED (81) puis REFUNDED (8) ; IMMEDIATE ; REJECTED (DeclinedRefundException)
+    refund-mode: ASYNC
+    refund-delay: 5s
     duplicate-refund-window: 2m
-    # FINISHED | ACCEPTED | FAILED
-    refund-mode: FINISHED
-    async-refund-delay: 5s
-  notifications:
-    # NORMAL | NONE | DUPLICATE | DELAYED
+
+  webhooks:
+    # NORMAL | NONE | DUPLICATE | DELAYED | OUT_OF_ORDER
     default-mode: NORMAL
-    # Si renseignée, toutes les notifications partent vers cette URL (ex. l'URL locale de l'app marchande
-    # alors que celle-ci envoie sa notification_url de production).
+    # Si renseignée, tous les webhooks partent vers cette URL (ex. http://localhost:8080/webhooks/worldline)
     forced-url: ""
     duplicate-count: 3
     delay: 30s
-    retry-delays: 10s, 30s, 1m, 5m, 15m, 30m
-    max-attempts: 7
+    # Worldline réel : 10 min, 1 h, 2 h, 8 h, 24 h. Raccourcis ici pour le local.
+    retry-delays: 10s, 1m, 2m, 8m, 24m
+    max-attempts: 6
     connect-timeout: 3s
     read-timeout: 10s
-    notify-payment-method-chosen: true

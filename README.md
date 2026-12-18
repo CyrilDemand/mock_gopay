@@ -1,30 +1,26 @@
-# Mock GoPay
+# Mock Worldline Direct
 
-Simulateur local de l'**API REST GoPay v3** en Spring Boot 4.2, avec une interface Thymeleaf conforme au
-**Système de design de l'État (DSFR)**, embarquée et utilisable sans accès Internet.
+Simulateur local de l'**API Worldline Direct v2** (celle du SDK `onlinepayments-sdk-java`) en Spring Boot 4.2, avec une
+interface Thymeleaf conforme au **Système de design de l'État (DSFR)**, embarquée et utilisable sans accès Internet.
 
-Il est conçu pour être appelé par une application Spring Boot hébergée sur la même machine (ou le même réseau
-privé). Il remplace la passerelle GoPay en développement et en recette, et **envoie les notifications
-(webhooks)** que la vraie passerelle ne peut pas délivrer à des serveurs hors d'Internet.
+Votre application Spring Boot l'appelle comme la préproduction Worldline : on ne change que l'endpoint du SDK.
+Surtout, le mock **envoie les webhooks signés** que la vraie plateforme ne peut pas livrer à des serveurs hors d'Internet.
 
 ## Fonctionnalités
 
-- **API compatible GoPay** (`/api`) : OAuth2 `client_credentials`, création et état des paiements, remboursements
-  totaux et partiels, préautorisation (capture / annulation), récurrence à la demande, historique des
-  remboursements, même format d'erreur que GoPay.
-- **Passerelle simulée** (`gw_url`) : paiement par carte ou virement, refus bancaires (`_5xxx`), annulation,
-  expiration, fermeture du navigateur.
-- **Notifications** `GET notification_url?id=...` après chaque changement d'état, rejouées si votre application
-  ne répond pas 2xx. Modes perdue / dupliquée / retardée. Journal détaillé, relance manuelle, URL forcée,
-  récepteur de test intégré.
-- **Scénarios automatiques** via `additional_params` (`mock_scenario`, `mock_notification`), sans modifier votre
-  code.
-- **Injection de pannes** par opération : erreur avant ou après exécution, latence, nombre d'appels concernés.
-- **Détection des doublons** : `order_number` réutilisés, remboursements rejoués.
-- **Plusieurs boutiques** : chaque GoID a ses identifiants API, gérés à chaud dans la page Boutiques ; une boutique
-  ne voit pas les paiements des autres.
-- **API de pilotage** (`/mock/api`) pour les tests automatisés.
-- **Swagger UI** et **documentation** intégrées.
+- **API Worldline Direct v2** (`/v2/{merchantId}/…`) : hosted checkout, lecture du paiement et de ses opérations,
+  capture totale ou partielle, annulation, remboursement, webhooks de test. Même format d'erreur : le SDK lève les mêmes
+  exceptions (`ValidationException`, `ReferenceException`, `DeclinedRefundException`, `IdempotenceException`…).
+- **Authentification GCS v1HMAC** : mode `PERMISSIVE` (défaut, toute clé acceptée) ou `STRICT` (clé, signature et
+  droits sur le PSPID vérifiés).
+- **PSPID et groupes de marchands** : comme dans le Merchant Portal ; une clé de groupe ouvre tous ses PSPID.
+- **Page de paiement simulée** avec cartes de test (acceptées, refusées), abandon, expiration, fermeture du navigateur.
+- **Webhooks** `X-GCS-Signature` / `X-GCS-KeyId`, nouveaux essais, modes perdus / dupliqués / retardés / dans le
+  désordre, URL forcée, récepteur de test intégré, relance manuelle.
+- **Scénarios automatiques** via `merchantParameters` (`mock_scenario=AUTO_PAID;mock_webhooks=DUPLICATE`).
+- **Pannes** par opération : 5xx avant ou après exécution, latence.
+- **Idempotence** `X-GCS-Idempotence-Key` et détection des doublons.
+- **API de pilotage** (`/mock/api`) pour les tests automatisés, **Swagger UI** et **documentation** intégrées.
 
 ## Démarrage
 
@@ -32,29 +28,36 @@ privé). Il remplace la passerelle GoPay en développement et en recette, et **e
 mvn spring-boot:run
 ```
 
-Puis ouvrir http://localhost:8089 (tableau de bord), http://localhost:8089/swagger-ui.html et
-http://localhost:8089/docs.
+Puis ouvrir http://localhost:8089 (tableau de bord), http://localhost:8089/swagger-ui.html et http://localhost:8089/docs.
+Java 21 requis.
 
-| Paramètre | Valeur par défaut |
+| Paramètre de votre application | Valeur |
 |---|---|
-| URL de base GoPay | `http://localhost:8089/api` |
-| ClientID / ClientSecret | `1234567890` / `mock-secret` |
-| GoID | `8123456789` |
+| Endpoint du SDK | `http://localhost:8089` |
+| PSPID (`merchantId`) | `BoutiqueLocal1` (ou le vôtre : créé automatiquement en mode permissif) |
+| Clé API | n'importe laquelle en mode permissif ; sinon `MOCK-API-KEY` / `mock-api-secret` |
+| Clé webhook | `MOCK-WEBHOOK-KEY` / `mock-webhook-secret` |
 
-Plusieurs boutiques (GoID + identifiants) se déclarent dans `mock.shops` ou se gèrent à chaud dans la page
-**Boutiques** : voir [Démarrage](src/main/resources/docs/01-demarrage.md#plusieurs-boutiques).
+## Cartes de test
+
+| Numéro | Résultat |
+|---|---|
+| 4111 1111 1111 1111 (Visa), 5555 5555 5555 4444 (Mastercard), 3714 496353 98431 (Amex) | Accepté |
+| 4000 0000 0000 0002 | Refusé : fonds insuffisants |
+| 4000 0000 0000 0069 | Refusé : carte expirée |
+| 4000 0000 0000 0119 | Refusé : suspicion de fraude |
 
 ## Documentation
 
-La documentation est rendue dans l'application (`/docs`) à partir de ces fichiers :
+Dans `src/main/resources/docs`, affichée aussi dans l'interface :
 
-1. [Démarrage rapide](src/main/resources/docs/01-demarrage.md)
-2. [API compatible GoPay](src/main/resources/docs/02-api-gopay.md)
-3. [Notifications (webhooks)](src/main/resources/docs/03-notifications.md)
-4. [Scénarios, pannes et API de pilotage](src/main/resources/docs/04-scenarios-et-pannes.md)
+1. [Démarrage](src/main/resources/docs/01-demarrage.md)
+2. [API Worldline Direct simulée](src/main/resources/docs/02-api-worldline.md)
+3. [Webhooks](src/main/resources/docs/03-webhooks.md)
+4. [Scénarios et pannes](src/main/resources/docs/04-scenarios-et-pannes.md)
 5. [Codes d'erreur](src/main/resources/docs/05-erreurs.md)
 6. [Doublons et pièges](src/main/resources/docs/06-doublons-et-pieges.md)
-7. [Intégration côté application Spring Boot](src/main/resources/docs/07-integration-spring-boot.md)
+7. [Intégration Spring Boot](src/main/resources/docs/07-integration-spring-boot.md)
 
 ## Tests
 
@@ -62,14 +65,7 @@ La documentation est rendue dans l'application (`/docs`) à partir de ces fichie
 mvn test
 ```
 
-Les tests d'intégration démarrent le mock sur un port aléatoire et l'utilisent comme le ferait une application
-marchande, en HTTP réel. Ils couvrent OAuth2, la validation, la passerelle, les scénarios, les remboursements,
-la préautorisation, la récurrence, les notifications (rejeu, abandon, doublons, redirection 302, URL forcée),
-l'injection de pannes et le rendu des pages.
+Les tests d'intégration utilisent le **SDK Worldline officiel** contre le mock démarré sur un port aléatoire, et
+vérifient la signature des webhooks avec son `WebhooksHelper`.
 
-## Pile technique
-
-Java 21, Spring Boot 4.2 (Web MVC, Data JPA, Thymeleaf, Actuator), H2 (fichier `./data`), springdoc-openapi 3,
-DSFR 1.15 (webjar), commonmark.
-
-> Outil de test interne : l'interface et l'API de pilotage ne sont pas authentifiées. Ne pas exposer sur Internet.
+Outil de test interne : ne pas exposer sur Internet.
