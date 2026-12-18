@@ -70,13 +70,38 @@ et parfois deux paiements. Worldline ne l'interdit pas.
 **À faire** : réutiliser la session en cours de la commande plutôt que d'en créer une nouvelle, et rembourser ou annuler
 automatiquement un second paiement. La liste des paiements du mock signale les `merchantReference` en double.
 
-## 8. Capture et remboursement asynchrones
+## 8. `CAPTURE_REQUESTED` pris pour un refus
 
-Après `capture`, le statut est `CAPTURE_REQUESTED`, pas `CAPTURED` ; après `refund`, `REFUND_REQUESTED`. Une application
-qui teste `status == CAPTURED` juste après la capture se trompe.
+En mode `SALE`, le client revient alors que le paiement est en `CAPTURE_REQUESTED` (91) : la banque a accepté,
+l'encaissement suit (`CAPTURED`, 9, quelques secondes à quelques heures plus tard). Un code qui teste
+`status == CAPTURED` affiche « paiement refusé » à un client qui sera débité. Même chose après une capture
+(`CAPTURE_REQUESTED`) ou un remboursement (`REFUND_REQUESTED`).
 
-**À faire** : traiter les états « requested » comme « en cours » et attendre le webhook.
+**À faire** : 91 et 5 = accepté (l'équivalent du `00` SIPS), 9 = encaissé, confirmation par webhook ou job.
+Ne pas attendre `CAPTURED` sur la page de retour.
 
-## 9. Montants en centimes
+**Tester** : mode `SALE` avec les captures `ASYNC` (défaut) ; `IMMEDIATE` masque le problème.
+
+## 9. Pas de paiement en cas d'abandon
+
+Quand le client annule ou laisse expirer la session, `GetHostedCheckout` renvoie `CANCELLED_BY_CONSUMER` **sans**
+`createdPaymentOutput.payment`, et aucun webhook n'est envoyé. Lire `getPayment().getId()` sans vérifier, ou une
+colonne `payment_id NOT NULL`, fait planter le retour.
+
+**À faire** : tester la présence du paiement avant de le lire, `payment_id` nullable, et un job qui clôt les sessions
+expirées (personne ne vous prévient).
+
+**Tester** : « Annuler et revenir au site », « Laisser expirer la session », `mock_scenario=AUTO_EXPIRED`.
+
+## 10. Plusieurs paiements dans une même session
+
+Sur la vraie page Worldline, après un refus, le client peut réessayer avec une autre carte : chaque essai est un
+paiement distinct (son propre `payment.id`), mais `GetHostedCheckout` n'en montre qu'un. Un code qui suppose
+« une session = un paiement » perd la trace des refus intermédiaires, ou associe un webhook à la mauvaise opération.
+
+**À faire** : rattacher chaque webhook par `hostedCheckoutId` / `merchantReference`, et conserver chaque évènement dans
+votre historique. Le mock termine la session au premier refus : ce cas se teste en préproduction.
+
+## 11. Montants en centimes
 
 `amount: 3490` veut dire 34,90 €. Une erreur d'un facteur 100 passe facilement inaperçue avec de petits montants.

@@ -57,7 +57,7 @@ class WebUiTest extends AbstractIntegrationTest {
         assertThat(api.status()).isEqualTo(200);
         assertThat(api.body()).contains("/v2/{merchantId}/hostedcheckouts").contains("/mock/api/reset");
         for (String slug : new String[] {"demarrage", "api-worldline", "webhooks", "scenarios-et-pannes", "erreurs",
-                "doublons-et-pieges", "integration-spring-boot", "cycle-de-vie-et-sips"}) {
+                "doublons-et-pieges", "integration-spring-boot", "cycle-de-vie-et-sips", "identifiants-et-suivi"}) {
             Resp d = get("/docs/" + slug);
             assertThat(d.status()).as(slug).isEqualTo(200);
             assertThat(d.body()).as(slug).doesNotContain("GoPay").doesNotContain("gopay");

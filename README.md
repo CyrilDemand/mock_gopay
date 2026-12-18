@@ -59,6 +59,7 @@ Dans `src/main/resources/docs`, affichée aussi dans l'interface :
 6. [Doublons et pièges](src/main/resources/docs/06-doublons-et-pieges.md)
 7. [Intégration Spring Boot](src/main/resources/docs/07-integration-spring-boot.md)
 8. [Cycle de vie Worldline Direct et équivalences SIPS](src/main/resources/docs/08-cycle-de-vie-et-sips.md)
+9. [Identifiants et suivi](src/main/resources/docs/09-identifiants-et-suivi.md)
 
 ## Tests
 

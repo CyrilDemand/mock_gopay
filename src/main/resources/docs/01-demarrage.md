@@ -103,3 +103,14 @@ Toute autre carte est acceptée. Date d'expiration et cryptogramme sont libres.
 
 Tout autre chemin `/v2/**` répond un `404` JSON `RESOURCE_NOT_FOUND` lisible par le SDK, qui indique que l'opération
 n'est pas simulée.
+
+## Par où continuer
+
+| Vous voulez… | Page |
+|---|---|
+| Comprendre les états d'un paiement et leurs équivalents SIPS | [Cycle de vie et équivalences SIPS](08-cycle-de-vie-et-sips.md) |
+| Savoir à quoi sert chaque identifiant, quoi stocker, comment retrouver une transaction en run | [Identifiants et suivi](09-identifiants-et-suivi.md) |
+| Intégrer le paiement dans votre application (retour client, webhooks, job, remboursements) | [Intégration Spring Boot](07-integration-spring-boot.md) |
+| Recevoir et vérifier les webhooks | [Webhooks](03-webhooks.md) |
+| Éviter les doublons et les pièges classiques | [Doublons et pièges](06-doublons-et-pieges.md) |
+| Interpréter une erreur | [Codes d'erreur](05-erreurs.md) |

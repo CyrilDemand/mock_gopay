@@ -127,38 +127,12 @@ Conséquence : avec SIPS, une page de chargement attendait la réponse automatiq
 Avec Worldline Direct, le retour appelle `GetHostedCheckout` et a la réponse tout de suite. Le chargement ne sert plus
 que si l'état n'est pas encore tranché (`IN_PROGRESS`, `CREATED`, `REDIRECTED`) ou si l'appel échoue.
 
-## Identifiants : lesquels stocker
+## Identifiants et états côté application
 
-| Colonne | Valeur | Rempli quand | Sert à |
-|---|---|---|---|
-| `merchant_reference` | votre id métier + n° de tentative (`CMD-2026-001234-2`) | avant l'appel | lisibilité, recherche dans le portail, pas de séquence dédiée |
-| `hosted_checkout_id` | réponse de `CreateHostedCheckout` | à la création | retrouver la tentative au retour du client et dans les webhooks (`payment.hostedCheckoutSpecificOutput.hostedCheckoutId`) |
-| `payment_id` (**nullable**) | `payment.id` | au retour ou au premier webhook ; **jamais** en cas d'abandon | captures, remboursements, portail (« ID transaction (Worldline) », sans `_0`) |
-| `prestataire` | `SIPS` / `WORLDLINE` | toujours | ne pas mélanger anciennes références SIPS et nouvelles |
-
-Avec SIPS, la `transactionReference` devait être unique et c'est elle qui produisait des doublons. Avec Worldline
-Direct, les identifiants uniques sont générés par Worldline ; une `merchantReference` en double est acceptée.
-
-Dans le portail Worldline : un abandon n'apparaît pas (pas de paiement) ; un refus apparaît comme une transaction refusée.
-
-## États conseillés côté application
-
-| État de votre tentative | Statuts Worldline | Visible par l'usager |
-|---|---|---|
-| `EN_ATTENTE` | session `IN_PROGRESS`, paiement `CREATED`, `REDIRECTED` | « Paiement en cours de traitement » |
-| `ACCEPTEE` | `PENDING_CAPTURE` (5), `CAPTURE_REQUESTED` (91) | « Paiement accepté » (comme le `00` de SIPS) |
-| `PAYEE` | `CAPTURED` (9) | confirmation définitive (e-mail, livraison…) |
-| `REFUSEE` | `REJECTED` (2), `CANCELLED` (6) | « Paiement refusé » |
-| `ABANDONNEE` | session `CANCELLED_BY_CONSUMER` ou expirée | « Paiement abandonné » |
-| `ANOMALIE` | `REJECTED_CAPTURE` (93) | traitement manuel |
-| `REMBOURSEE` | `REFUND_REQUESTED` (81) puis `REFUNDED` (8) | — |
-
-Règles :
-
-1. **Une seule fonction** applique un statut, appelée par le retour client, les webhooks et le job de relecture.
-2. **On ne recule jamais** (`PAYEE` ne redevient pas `ACCEPTEE`) : les webhooks peuvent arriver en double, en retard ou dans le désordre.
-3. **Un job** relit les tentatives `EN_ATTENTE` / `ACCEPTEE` trop anciennes (`GetPayment` / `GetHostedCheckout`) et clôt les sessions expirées en `ABANDONNEE`.
-4. Captures et remboursements avec `X-GCS-Idempotence-Key` dérivée de votre opération.
+- À quoi sert chaque identifiant, lesquels stocker, comment migrer la colonne de référence SIPS et retrouver une
+  transaction en run : [Identifiants et suivi](09-identifiants-et-suivi.md).
+- États conseillés (`EN_ATTENTE`, `ACCEPTEE`, `PAYEE`, `REFUSEE`, `ABANDONNEE`, `ANOMALIE`), fonction unique
+  `appliquerStatut`, job de relecture : [Intégration Spring Boot](07-integration-spring-boot.md).
 
 ## Codes de refus de carte
 
